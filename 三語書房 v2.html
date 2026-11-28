@@ -4521,6 +4521,30 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
     }
 
+    // Gemini 3.8 TTS 回傳完整 WAV（RIFF 標頭＋data＋檔尾 C2PA 內容憑證區塊），舊模型回傳裸 PCM。
+    // 一律只取出 data 區塊；否則標頭與 C2PA 會被當成聲音播出（每段結尾的雜音）。
+    function geminiAudioToPcmB64(b64) {
+      if (b64.length < 16) return b64;
+      const head = atob(b64.slice(0, 16));
+      if (head.slice(0, 4) !== 'RIFF' || head.slice(8, 12) !== 'WAVE') return b64; // 裸 PCM
+      const bin = atob(b64);
+      const u16 = (o) => bin.charCodeAt(o) | (bin.charCodeAt(o + 1) << 8);
+      const u32 = (o) => (u16(o) | (u16(o + 2) << 16)) >>> 0;
+      let fmtOk = false;
+      for (let o = 12; o + 8 <= bin.length;) {
+        const id = bin.slice(o, o + 4);
+        const size = u32(o + 4);
+        if (id === 'fmt ') {
+          fmtOk = u16(o + 8) === 1 && u16(o + 10) === 1 && u32(o + 12) === CONFIG.GEMINI_TTS_SAMPLE_RATE && u16(o + 22) === 16;
+        } else if (id === 'data') {
+          if (!fmtOk) break;
+          return btoa(bin.slice(o + 8, Math.min(bin.length, o + 8 + size)));
+        }
+        o += 8 + size + (size % 2);
+      }
+      throw new Error('Gemini TTS 音訊格式不支援（需要 24kHz／16-bit／單聲道 PCM）');
+    }
+
     // 取得單段的 base64 PCM。播放與錄製共用同一份結果，
     // 所以先朗讀再按錄製不會再付一次 API 費用。
     async function fetchGeminiPcm(text, cfg, signal) {
@@ -4564,8 +4588,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         }
 
         const data = await res.json();
-        const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (!b64) throw new Error('Gemini TTS 沒有回傳音訊資料');
+        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+        if (!raw) throw new Error('Gemini TTS 沒有回傳音訊資料');
+        const b64 = geminiAudioToPcmB64(raw);
 
         if (!shared && state.ttsResolvedVoice.__geminiModel !== model) {
           if (i > 0) console.warn(`Gemini TTS model "${models[0]}" unavailable, using "${model}"`);
