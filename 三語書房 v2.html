@@ -2019,6 +2019,7 @@
       <div class="field">
         <label for="model">Model</label>
         <select id="model"></select>
+        <div class="api-key-help" id="modelSharedHint" hidden></div>
       </div>
 
       <div class="field">
@@ -3279,13 +3280,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       btnAskSelectionAI: $('btnAskSelectionAI'),
     };
 
-    // Populate model <select>
-    MODEL_FALLBACK_CHAIN.forEach(m => {
-      const opt = document.createElement('option');
-      opt.value = m;
-      opt.textContent = m;
-      el.model.appendChild(opt);
-    });
+    // Populate model <select>（v2.9.1：交給 syncModelUi，共用模式與自己的金鑰各自顯示）
+    syncModelUi();
     Object.entries(TONE_PRESETS).forEach(([value, preset]) => {
       const opt = document.createElement('option');
       opt.value = value;
@@ -3300,7 +3296,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (el.ttsMode) el.ttsMode.value = state.ttsMode;
     if (el.ttsRate) el.ttsRate.value = String(state.ttsRate);
     syncTtsModeUi();
-    el.model.value = state.model;
+    syncModelUi();
     el.toneMode.value = state.tone;
     el.auto.checked = state.auto;
     el.autoRefine.checked = state.autoRefine;
@@ -3423,7 +3419,49 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       showError(`${label}可能被截斷，請檢查結果是否完整。`);
     }
 
+    // 模型選單（v2.9.1）：共用模式只顯示實際會用的模型、不能選；填了自己的金鑰才恢復完整清單。
+    // 只改畫面，不改存下來的 state.model（之後填金鑰時照舊用原本選的模型）
+    function syncModelUi() {
+      if (!el.model) return;
+      const hint = document.getElementById('modelSharedHint');
+      const shared = usingShared();
+      const wanted = shared ? ['__shared__'] : MODEL_FALLBACK_CHAIN;
+      const current = [...el.model.options].map(o => o.value);
+      if (current.join('|') !== wanted.join('|')) {
+        el.model.textContent = '';
+        if (shared) {
+          const opt = document.createElement('option');
+          opt.value = '__shared__';
+          el.model.appendChild(opt);
+        } else {
+          MODEL_FALLBACK_CHAIN.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            el.model.appendChild(opt);
+          });
+        }
+      }
+      if (shared) {
+        const models = sharedState.session?.models?.length ? sharedState.session.models : SHARED_DEFAULT_MODELS;
+        el.model.options[0].textContent = `${models[0]}（共用額度）`;
+        el.model.value = '__shared__';
+        el.model.disabled = true;
+        if (hint) {
+          hint.textContent = models.length > 1
+            ? `共用額度使用 ${models[0]}，不能用時自動改用 ${models.slice(1).join('、')}；要選其他模型請填自己的金鑰。`
+            : `共用額度使用 ${models[0]}；要選其他模型請填自己的金鑰。`;
+          hint.hidden = false;
+        }
+      } else {
+        el.model.disabled = false;
+        el.model.value = state.model;
+        if (hint) hint.hidden = true;
+      }
+    }
+
     function updateApiKeyPrompt() {
+      syncModelUi();
       if (!el.apiKeyBanner) return;
       // 共用額度可用時不提示；只有沒有自己的金鑰、共用又不能用（沒開放／今天用完）才出現
       const missing = !state.apiKey && (!sharedRouteOk('/v1/chat') || sharedExhausted('llm'));
@@ -3765,6 +3803,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         if (!s.token || !Number.isFinite(s.expiresAt) || !Number.isFinite(s.idleMs)) throw new Error('共用服務回應格式不正確。');
         sharedState.session = s;
         try { localStorage.setItem(SHARED_SESSION_KEY, JSON.stringify(s)); } catch {}
+        syncModelUi(); // 模型選單跟著後台回傳的清單
         return s;
       } finally {
         clearTimeout(timer);
