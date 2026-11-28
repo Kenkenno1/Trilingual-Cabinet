@@ -1136,6 +1136,56 @@
       padding:8px 10px;
     }
 
+    /* 金鑰欄位＋右側主控台連結 */
+    .key-row{ display:flex; gap:8px; align-items:stretch; }
+    .key-row .in{ flex:1; min-width:0; }
+    .key-link{
+      display:flex;
+      align-items:center;
+      padding:0 12px;
+      border-radius:var(--radius);
+      border:1px solid var(--rule);
+      background:var(--bg);
+      color:var(--muted);
+      font-family:var(--font-mono);
+      font-size:11px;
+      text-decoration:none;
+      white-space:nowrap;
+    }
+    .key-link:hover{ color:var(--text); border-color:var(--accent-src); }
+
+    /* 音檔庫 overlay */
+    .audiolib-modal{ width:min(720px,100%); }
+    .audiolib-list{ max-height:min(60vh,520px); overflow:auto; margin-top:12px; display:grid; gap:8px; }
+    .audiolib-row{ display:grid; grid-template-columns:1fr auto; gap:4px 10px; align-items:center; padding:10px 12px; border:1px solid var(--rule-soft); border-radius:var(--radius); background:var(--panel-2); }
+    .audiolib-title{ font-size:13px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .audiolib-meta{ grid-column:1; font-family:var(--font-mono); font-size:10px; color:var(--faint); }
+    .audiolib-actions{ grid-column:2; grid-row:1 / span 2; display:flex; gap:4px; }
+    .audiolib-empty{ padding:20px; text-align:center; color:var(--faint); font-size:13px; }
+
+    /* 逐步口譯練習 overlay */
+    .practice-modal{ width:min(1000px,100%); }
+    .practice-modal:focus{ outline:none; }
+    .practice-settings{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:12px; font-size:12px; color:var(--muted); }
+    .practice-settings select{ margin-left:4px; }
+    .practice-check{ display:flex; align-items:center; gap:4px; }
+    .practice-body{ display:grid; grid-template-columns:280px 1fr; gap:12px; margin-top:12px; }
+    @media (max-width: 760px){ .practice-body{ grid-template-columns:1fr; } }
+    .practice-list{ max-height:min(60vh,520px); overflow:auto; display:grid; gap:6px; align-content:start; }
+    .practice-q{ display:grid; grid-template-columns:1fr auto; gap:4px; align-items:center; padding:8px 10px; border:1px solid var(--rule-soft); border-radius:var(--radius); background:var(--panel-2); cursor:pointer; font-size:12px; color:var(--text); }
+    .practice-q.current{ border-color:var(--accent-src); box-shadow:0 0 0 2px var(--accent-src-bg); }
+    .practice-q.dim{ opacity:.45; }
+    .practice-q-meta{ font-family:var(--font-mono); font-size:10px; color:var(--faint); }
+    .practice-q-adj{ display:flex; gap:2px; }
+    .practice-card{ min-height:260px; padding:14px; border:1px solid var(--rule-soft); border-radius:var(--radius); background:var(--panel-2); display:grid; gap:10px; align-content:start; font-size:13px; color:var(--text); }
+    .practice-card h3{ margin:0; font-size:14px; }
+    .practice-row{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .practice-timer{ font-family:var(--font-mono); font-size:28px; }
+    .practice-timer.over{ color:#e5484d; }
+    .practice-src{ white-space:pre-wrap; line-height:1.6; padding:8px 10px; border-radius:var(--radius); background:var(--bg); }
+    .practice-card .icon[aria-pressed="true"]{ border-color:var(--accent-src); background:var(--accent-src-bg); color:var(--text); }
+    .practice-note{ width:100%; }
+
     /* ============================================================
        TTS — speaking states
        ============================================================ */
@@ -1960,9 +2010,10 @@
       </div>
 
       <div class="field">
-        <label for="apiKey">API Key</label>
+        <label for="apiKey" id="apiKeyLabel">API Key</label>
         <input class="in" id="apiKey" type="password" placeholder="sk-…" autocomplete="off" />
         <a class="api-key-help" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">取得 OpenAI API Key</a>
+        <div class="api-key-help" id="sharedHint" hidden>不填就使用共用額度（每天有上限，台灣時間午夜重置）。本網站受 reCAPTCHA 保護。</div>
       </div>
 
       <div class="field">
@@ -1975,16 +2026,30 @@
         <select id="ttsMode">
           <option value="local">瀏覽器內建（免費）</option>
           <option value="gemini">Gemini TTS（API 金鑰・最自然）</option>
-          <option value="wavenet">Cloud TTS · WaveNet（需 OAuth 權杖）</option>
-          <option value="chirp3">Cloud TTS · Chirp 3 HD（需 OAuth 權杖）</option>
+          <option value="wavenet">Cloud TTS · WaveNet（需 Cloud API 金鑰）</option>
+          <option value="chirp3">Cloud TTS · Chirp 3 HD（需 Cloud API 金鑰）</option>
         </select>
         <div class="hint" id="ttsModeHint"></div>
       </div>
 
+      <div class="field">
+        <label for="ttsRate">播放速度 Speed</label>
+        <select id="ttsRate">
+          <option value="0.75">0.75×</option>
+          <option value="0.9">0.9×</option>
+          <option value="1">1.0×（正常）</option>
+          <option value="1.1">1.1×</option>
+          <option value="1.25">1.25×</option>
+        </select>
+        <div class="hint">套用到所有朗讀：雲端語音、Gemini、音檔庫與瀏覽器內建語音。</div>
+      </div>
+
       <div class="field" id="ttsKeyField">
         <label for="ttsKey" id="ttsKeyLabel">Gemini API Key</label>
-        <input class="in" id="ttsKey" type="password" placeholder="AIza…" autocomplete="off" />
-        <a class="api-key-help" id="ttsKeyLink" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">取得 Gemini API Key</a>
+        <div class="key-row">
+          <input class="in" id="ttsKey" type="password" placeholder="AIza…" autocomplete="off" />
+          <a class="key-link" id="ttsKeyConsole" href="https://console.cloud.google.com/apis/credentials?project=gen-lang-client-0187368950" target="_blank" rel="noopener noreferrer" title="Google Cloud 主控台 → API 金鑰（cloud-tts-browser → 顯示金鑰 → 複製）">主控台 ↗</a>
+        </div>
         <div class="hint" id="ttsKeyHint"></div>
       </div>
 
@@ -2016,6 +2081,58 @@
     </div>
   </div>
 
+  <div class="overlay" id="audioLibOverlay" aria-hidden="true">
+    <div class="modal audiolib-modal" role="dialog" aria-modal="true" aria-label="Audio library">
+      <div class="modalHead">
+        <div style="display:flex;align-items:baseline;gap:12px;">
+          <span class="modal-title">Audio</span>
+          <span class="modal-tag">Library · 音檔庫</span>
+        </div>
+        <button class="icon" id="btnCloseAudioLib" aria-label="Close audio library" title="Close">✕</button>
+      </div>
+      <div class="audiolib-list" id="audioLibList"></div>
+      <div class="hint" id="audioLibUsage"></div>
+      <div class="hint">音檔存在這台電腦的 Chrome 裡，清除瀏覽資料會一起刪除；重要的請下載備份。</div>
+      <div style="display:flex;justify-content:space-between;gap:6px;margin-top:10px;">
+        <button class="icon" id="btnAudioLibClear" title="刪除音檔庫裡的所有音檔">全部刪除</button>
+        <button class="icon primary" id="btnAudioLibDone" title="Done">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="practiceOverlay" aria-hidden="true">
+    <div class="modal practice-modal" role="dialog" aria-modal="true" aria-label="Consecutive interpreting practice" tabindex="-1">
+      <div class="modalHead">
+        <div style="display:flex;align-items:baseline;gap:12px;min-width:0;">
+          <span class="modal-title">Practice</span>
+          <span class="modal-tag" id="practiceTitle">逐步口譯練習</span>
+        </div>
+        <button class="icon" id="btnClosePractice" aria-label="End practice" title="結束練習（Esc）">結束練習</button>
+      </div>
+      <div class="practice-settings">
+        <label>譯入 <select id="practiceTarget"></select></label>
+        <label>長度 <select id="practiceLength">
+          <option value="short">短（約 15 秒）</option>
+          <option value="long-30">長 30 秒</option>
+          <option value="long-60" selected>長 60 秒</option>
+          <option value="long-90">長 90 秒</option>
+        </select></label>
+        <label>計時 <select id="practiceTiming">
+          <option value="none" selected>不限</option>
+          <option value="1">原文 ×1.0</option>
+          <option value="1.5">原文 ×1.5</option>
+        </select></label>
+        <label class="practice-check"><input type="checkbox" id="practiceRecord" checked> 錄音</label>
+        <label class="practice-check"><input type="checkbox" id="practiceWeak"> 只練弱點</label>
+        <button class="icon" id="btnPracticeReset" title="回到目前長度的自動分組">重設分組</button>
+      </div>
+      <div class="practice-body">
+        <div class="practice-list" id="practiceList" aria-label="題目清單"></div>
+        <div class="practice-card" id="practiceCard"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="wrap">
     <div class="toprow">
       <div class="masthead">
@@ -2030,6 +2147,7 @@
       </select>
       <button class="icon" id="btnGlossary" aria-label="Open glossary" title="字彙表 (Glossary)">字彙</button>
       <button class="icon" id="btnChat" aria-label="Open AI assistant" title="AI 助手 (Chat)">助手</button>
+      <button class="icon" id="btnAudioLib" aria-label="Open audio library" title="音檔庫">音檔</button>
       <button class="icon" id="btnTheme" aria-label="Toggle dark/light theme" title="Toggle theme">◑</button>
       <button class="icon" id="btnSettings" aria-label="Open settings" title="Settings">⚙ 設定</button>
     </div>
@@ -2078,7 +2196,7 @@
               <input type="file" id="ocrPickInput" accept="image/*" multiple hidden>
             </div>
             <button class="icon" id="btnSpeakSrc" aria-label="Read aloud source text" title="朗讀原文">朗讀</button>
-            <button class="icon" id="btnRecSrc" aria-label="Record source text as audio file" title="把朗讀存成音檔">錄製</button>
+            <button class="icon" id="btnRecSrc" aria-label="Save source reading to audio library" title="把朗讀存入音檔庫（之後可離線播放、下載）">存檔</button>
             <div class="preedit-wrap" id="preEditWrap">
               <button class="icon" id="btnPreEdit" aria-label="清理原文" aria-haspopup="menu" aria-expanded="false" title="原文前處理">清理</button>
               <div class="preedit-menu" id="preEditMenu" role="menu" aria-label="原文清理">
@@ -2153,7 +2271,7 @@
             </div>
             <div class="actions">
               <button class="icon" id="btnSpeak1" aria-label="Read aloud translation 1" title="朗讀">朗讀</button>
-              <button class="icon" id="btnRec1" aria-label="Record translation 1 as audio file" title="把朗讀存成音檔">錄製</button>
+              <button class="icon" id="btnRec1" aria-label="Save translation 1 reading to audio library" title="把朗讀存入音檔庫（之後可離線播放、下載）">存檔</button>
               <button class="icon" id="btnCopy1" aria-label="Copy translation 1" title="Copy">複製</button>
               <button class="icon primary" id="btnRefine1" aria-label="Refine translation 1" title="Refine">潤稿</button>
               <button class="icon" id="btnDiff1" aria-label="Toggle diff view" title="顯示差異" style="display:none">差異</button>
@@ -2192,7 +2310,7 @@
             </div>
             <div class="actions">
               <button class="icon" id="btnSpeak2" aria-label="Read aloud translation 2" title="朗讀">朗讀</button>
-              <button class="icon" id="btnRec2" aria-label="Record translation 2 as audio file" title="把朗讀存成音檔">錄製</button>
+              <button class="icon" id="btnRec2" aria-label="Save translation 2 reading to audio library" title="把朗讀存入音檔庫（之後可離線播放、下載）">存檔</button>
               <button class="icon" id="btnCopy2" aria-label="Copy translation 2" title="Copy">複製</button>
               <button class="icon primary" id="btnRefine2" aria-label="Refine translation 2" title="Refine">潤稿</button>
               <button class="icon" id="btnDiff2" aria-label="Toggle diff view" title="顯示差異" style="display:none">差異</button>
@@ -2565,6 +2683,24 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 </script>
 
   <script>
+    // ===== 共用額度設定（v2.9.0；SPEC-三語書房後台金鑰 §2.4）=====
+    // 沒有自己的金鑰時改走 Ken 的後台 sanyu-api（Cloud Run 台灣）。網址部署時填入；空字串＝不開放共用（照舊要自己的金鑰）。
+    // 放在最前面：初始化（例如 syncTtsModeUi）就會用到，晚宣告會 TDZ。
+    // 正式後台只在 kenkenno1.github.io 上啟用（後台只接受這個來源）；桌機 file:// 與 localhost 照舊要自己的金鑰
+    const SHARED_API_BASE = String(window.__SANYU_API_URL__ ?? (location.hostname === 'kenkenno1.github.io' ? 'https://sanyu-api-267225873811.asia-east1.run.app' : '')).replace(/\/+$/, '');
+    const SHARED_RECAPTCHA_SITE_KEY = String(window.__SANYU_RECAPTCHA_SITE_KEY__ || '6LeY7AEuAAAAAEhOgPtoMedmt7dsHn7tR4UZR5qV');
+    const SHARED_RECAPTCHA_ACTION = 'sanyu_session';
+    const SHARED_DEFAULT_MODELS = ['gpt-5.6-terra', 'gpt-5.6-luna'];
+    const SHARED_SESSION_KEY = 'sanyu_proxy_session';
+    const SHARED_SESSION_REFRESH_MS = 5 * 60 * 1000;
+    const SHARED_TIMEOUT_MS = Number(window.__SANYU_SESSION_TIMEOUT_MS__) || 25000; // 取通行證整段（含 reCAPTCHA）的上限；測試可覆寫
+    const SHARED_REAUTH_CODES = new Set(['session_required', 'session_invalid', 'session_expired']);
+    const SHARED_DAY_CODES = new Set(['daily_budget_reached', 'session_daily_budget_reached', 'daily_limit_reached', 'session_daily_limit_reached', 'ip_daily_limit_reached', 'shared_halted']);
+    const SHARED_BUSY_RETRIES = 3;
+    const SHARED_BUDGET_CODES = new Set(['daily_budget_reached', 'session_daily_budget_reached', 'shared_halted']); // 金額類：所有功能一起停
+    const sharedState = { session: null, sessionPromise: null, recaptchaPromise: null, exhausted: { all: 0, llm: 0, tts: 0 }, pausedUntil: 0, disabledAll: false, disabledPaths: new Set(), resumeTimer: null };
+
+
     // --- Configuration ---
     const CONFIG = {
       DEBOUNCE_MS: 500,
@@ -2581,9 +2717,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       CHAT_RESIZE_BREAKPOINT: 720,
       MOBILE_BREAKPOINT: 900,
       API_BASE: 'https://api.openai.com/v1',
-      TTS_BASE: 'https://texttospeech.googleapis.com/v1',           // Cloud TTS：需 OAuth2 存取權杖
+      TTS_BASE: 'https://texttospeech.googleapis.com/v1',           // Cloud TTS：Cloud API 金鑰（x-goog-api-key）或 OAuth2 權杖
       GEMINI_TTS_BASE: 'https://generativelanguage.googleapis.com/v1beta', // Gemini TTS：接受 API 金鑰
-      GEMINI_TTS_MODELS: ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts'],
+      // 2026-11-28 Ken 同意：舊清單（3.1 preview、2.5 preview）2026-12-18 停用，2.5-flash-tts 在 Gemini API 沒有這個代號 → 改用官方指定的 3.8 系列
+      GEMINI_TTS_MODELS: ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'],
       GEMINI_TTS_SAMPLE_RATE: 24000, // 回傳為 24kHz/16-bit/mono 的原始 PCM，需自行包成 WAV
       TTS_TIMEOUT_MS: 60000,        // 雲端 TTS：單段音訊播放的看門狗上限
       TTS_CHUNK_MAX_CHARS: 160,     // 本機 TTS：每段 utterance 最多字元數（Chrome 長句會在 ~15–30 秒中斷）
@@ -2592,8 +2729,22 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       // Google 明言「超過數分鐘的輸出品質會開始飄移」，實測長輸入會被截斷。
       // 280 字（日文約 45 秒）遠低於該門檻。分段不影響計費（按字元計價）。
       TTS_CLOUD_MAX_CHARS: 280,
+      // 雲端朗讀的第一段另外切短，合成較快、早點開口；之後的段落仍用 TTS_CLOUD_MAX_CHARS。
+      // 第一段太短（只有標題）會在第二段還沒合成好時出現空檔，所以低於 MIN 時併入下一句。
+      TTS_CLOUD_FIRST_MAX_CHARS: 80,
+      TTS_CLOUD_FIRST_MIN_CHARS: 30,
       MP3_BITRATE: 64,              // kbps，單聲道語音用 64k 已相當清楚
       TTS_TRUNCATION_RATIO: 0.6,    // 實際音長低於預估的此比例即視為被截斷
+      // 音檔庫（IndexedDB）：所有 file:// 頁面共用儲存空間（2026-10-24 實測），名稱需獨特
+      AUDIOLIB_DB: 'sanyu-shufang-audiolib',
+      AUDIOLIB_SCHEMA: 1,
+      AUDIOLIB_SEG_MAX_CHARS: 120,  // 存檔每段約 1～2 句，供第 2 階段逐段口譯練習
+      TTS_RATES: [0.75, 0.9, 1, 1.1, 1.25],
+      AUDIOLIB_DB_VERSION: 2,        // 2：新增 practice store（逐步口譯練習紀錄）
+      AUDIOLIB_OPEN_TIMEOUT_MS: 10000, // 升級被其他分頁擋住時最多等這麼久
+      PRACTICE_SHORT_SEC: 15,        // 短題（對話輪替）目標秒數
+      PRACTICE_LONG_DEFAULT: 60,     // 長題（逐步口譯）預設秒數；選項 30／60／90 在練習浮層的選單
+      PRACTICE_REC_STOP_TIMEOUT_MS: 3000,
       COPY_FLASH_MS: 1200,
       TOAST_MS: 3500,
       UNDO_MS: 5000,
@@ -2603,8 +2754,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
     const STORAGE_KEYS = {
       API_KEY: 'openai_key',
-      TTS_KEY: 'tri_ttskey',
+      TTS_KEY: 'tri_ttskey',              // Gemini TTS 金鑰
+      CLOUD_TTS_KEY: 'tri_cloud_ttskey',  // Cloud TTS 金鑰（API 金鑰或 ya29 權杖），與 Gemini 分開存
       TTS_MODE: 'tri_tts_mode',
+      TTS_RATE: 'tri_tts_rate',
       MODEL: 'openai_model',
       AUTO: 'tri_auto',
       AUTO_REFINE: 'tri_auto_refine',
@@ -2948,6 +3101,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const state = {
       apiKey: (localStorage.getItem(STORAGE_KEYS.API_KEY) || '').trim(),
       ttsApiKey: (localStorage.getItem(STORAGE_KEYS.TTS_KEY) || '').trim(),
+      ttsCloudKey: (localStorage.getItem(STORAGE_KEYS.CLOUD_TTS_KEY) || '').trim(),
       model: MODEL_FALLBACK_CHAIN.includes(localStorage.getItem(STORAGE_KEYS.MODEL)) ? localStorage.getItem(STORAGE_KEYS.MODEL) : DEFAULT_MODEL,
       auto: (localStorage.getItem(STORAGE_KEYS.AUTO) ?? '1') === '1',
       autoRefine: (localStorage.getItem(STORAGE_KEYS.AUTO_REFINE) ?? '1') === '1',
@@ -2990,6 +3144,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       ttsNoKeyWarned: false,  // 缺金鑰的提醒每個 session 只出現一次
       recording: false,       // 是否正在產生音檔
       recController: null,
+      recWriting: false,      // 存檔已進入 IndexedDB 寫入階段（此時不接受取消）
+      audioLibPersistAsked: false,
+      libPlayingId: null,     // 音檔庫清單正在播放的項目（該列按鈕顯示 ⏹）
+      libPlayingGen: 0,
+      ttsRate: (() => {
+        const r = parseFloat(localStorage.getItem(STORAGE_KEYS.TTS_RATE));
+        return CONFIG.TTS_RATES.includes(r) ? r : 1;
+      })(),
       ttsMode: ['local', 'gemini', 'wavenet', 'chirp3'].includes(localStorage.getItem(STORAGE_KEYS.TTS_MODE))
         ? localStorage.getItem(STORAGE_KEYS.TTS_MODE)
         : 'local',
@@ -2997,6 +3159,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       diff: { 1: null, 2: null },           // {diffHTML, cleanText} or null
       diffShowing: { 1: false, 2: false },   // is diff view currently shown?
     };
+
+    // v2.5.1 起 Cloud 金鑰另存；舊版若把 ya29 權杖存在共用的 tri_ttskey：
+    // Cloud 欄空才搬過去，但 ya29 一定不是 Gemini 金鑰，所以不論如何都從 Gemini 欄清掉
+    if (state.ttsApiKey.startsWith('ya29.')) {
+      if (!state.ttsCloudKey) {
+        state.ttsCloudKey = state.ttsApiKey;
+        persistConfig(STORAGE_KEYS.CLOUD_TTS_KEY, state.ttsCloudKey);
+      }
+      state.ttsApiKey = '';
+      persistConfig(STORAGE_KEYS.TTS_KEY, '');
+    }
 
     // --- DOM ---
     const $ = (id) => document.getElementById(id);
@@ -3046,11 +3219,30 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       divider: $('divider'),
       ttsKey: $('ttsKey'),
       ttsMode: $('ttsMode'),
+      ttsRate: $('ttsRate'),
+      btnAudioLib: $('btnAudioLib'),
+      audioLibOverlay: $('audioLibOverlay'),
+      audioLibList: $('audioLibList'),
+      audioLibUsage: $('audioLibUsage'),
+      btnAudioLibClear: $('btnAudioLibClear'),
+      btnAudioLibDone: $('btnAudioLibDone'),
+      btnCloseAudioLib: $('btnCloseAudioLib'),
+      practiceOverlay: $('practiceOverlay'),
+      practiceTitle: $('practiceTitle'),
+      btnClosePractice: $('btnClosePractice'),
+      practiceTarget: $('practiceTarget'),
+      practiceLength: $('practiceLength'),
+      practiceTiming: $('practiceTiming'),
+      practiceRecord: $('practiceRecord'),
+      practiceWeak: $('practiceWeak'),
+      btnPracticeReset: $('btnPracticeReset'),
+      practiceList: $('practiceList'),
+      practiceCard: $('practiceCard'),
       ttsModeHint: $('ttsModeHint'),
       ttsKeyField: $('ttsKeyField'),
       ttsKeyLabel: $('ttsKeyLabel'),
       ttsKeyHint: $('ttsKeyHint'),
-      ttsKeyLink: $('ttsKeyLink'),
+      ttsKeyConsole: $('ttsKeyConsole'),
       btnSpeak1: $('btnSpeak1'),
       btnSpeak2: $('btnSpeak2'),
       stopFab: $('stopFab'),
@@ -3104,8 +3296,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     // Init inputs
     persistConfig(STORAGE_KEYS.MODEL, state.model);
     el.apiKey.value = state.apiKey;
-    if (el.ttsKey) el.ttsKey.value = state.ttsApiKey;
+    if (el.ttsKey) el.ttsKey.value = currentTtsKey();
     if (el.ttsMode) el.ttsMode.value = state.ttsMode;
+    if (el.ttsRate) el.ttsRate.value = String(state.ttsRate);
     syncTtsModeUi();
     el.model.value = state.model;
     el.toneMode.value = state.tone;
@@ -3232,7 +3425,24 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
     function updateApiKeyPrompt() {
       if (!el.apiKeyBanner) return;
-      const missing = !state.apiKey;
+      // 共用額度可用時不提示；只有沒有自己的金鑰、共用又不能用（沒開放／今天用完）才出現
+      const missing = !state.apiKey && (!sharedRouteOk('/v1/chat') || sharedExhausted('llm'));
+      // 共用額度開放時：金鑰欄改成選填、顯示說明；今天用完時提示列改寫成額度用完
+      const label = document.getElementById('apiKeyLabel');
+      const hint = document.getElementById('sharedHint');
+      if (label) label.textContent = sharedRouteOk('/v1/chat') ? '自己的 OpenAI 金鑰（選填）' : 'API Key';
+      if (hint) hint.hidden = !sharedRouteOk('/v1/chat');
+      const strong = el.apiKeyBanner.querySelector('strong');
+      const span = el.apiKeyBanner.querySelector('span');
+      if (strong && span) {
+        if (sharedRouteOk('/v1/chat') && sharedExhausted('llm')) {
+          strong.textContent = '今天的共用額度用完了（台灣時間午夜重置）';
+          span.textContent = '也可以在設定貼上自己的 OpenAI 金鑰繼續使用。';
+        } else {
+          strong.textContent = '先設定 OpenAI API Key 才能翻譯';
+          span.textContent = '輸入一次後會儲存在這台裝置；之後即可使用翻譯、潤稿、反譯與 AI 助手。';
+        }
+      }
       el.apiKeyBanner.hidden = !missing;
       el.apiKeyBanner.setAttribute('aria-hidden', missing ? 'false' : 'true');
     }
@@ -3437,8 +3647,199 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       return state.apiKey;
     }
 
+    // ===== 共用額度（v2.9.0；SPEC-三語書房後台金鑰 §2.4）：常數宣告在主程式最前面（初始化時就會被呼叫）=====
+    // 共用狀態依路由與計數類別分開（Codex 實作審 R1 #6）：缺某條路由的設定只停那條；次數用完只停那一類；金額用完全部停
+    function sharedConfigured() { return !!SHARED_API_BASE && !sharedState.disabledAll; }
+    function sharedRouteOk(path) { return sharedConfigured() && !sharedState.disabledPaths.has(path); }
+    function sharedKindOf(path) { return path === '/v1/chat' ? 'llm' : 'tts'; }
+    function sharedExhausted(kind = 'llm') { return Date.now() < Math.max(sharedState.exhausted.all, sharedState.exhausted[kind] || 0); }
+    // 自動翻譯是否要暫停：額度用完到午夜、或每分鐘次數到上限的那段時間（手動操作照樣送出）
+    function sharedAutoBlocked() { return !state.apiKey && sharedRouteOk('/v1/chat') && (sharedExhausted('llm') || Date.now() < sharedState.pausedUntil); }
+    function usingShared() { return !state.apiKey && sharedRouteOk('/v1/chat'); }
+    function hasAiAccess(provider) {
+      if (provider === 'openai') return !!state.apiKey || (sharedRouteOk('/v1/chat') && !sharedExhausted('llm'));
+      if (provider === 'gemini-tts') return !!state.ttsApiKey || (sharedRouteOk('/v1/tts/gemini') && !sharedExhausted('tts'));
+      return !!state.ttsCloudKey || (sharedRouteOk('/v1/tts/cloud') && !sharedExhausted('tts'));
+    }
+    // 目前朗讀模式能不能用雲端語音（自己的金鑰，或共用額度）
+    function hasTtsAccess() {
+      if (state.ttsMode === 'local') return false;
+      return hasAiAccess(state.ttsMode === 'gemini' ? 'gemini-tts' : 'cloud-tts');
+    }
+    function nextTaiwanMidnight() {
+      const DAY = 86400000, TW = 8 * 3600000;
+      return (Math.floor((Date.now() + TW) / DAY) + 1) * DAY - TW;
+    }
+    function sharedSleep(ms, signal) {
+      return new Promise((resolve, reject) => {
+        if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+        const t = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+        const onAbort = () => { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); };
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+    }
+    function sharedUsable(s) {
+      const now = Date.now();
+      return !!s && typeof s.token === 'string' && s.token && Number.isFinite(s.expiresAt) && Number.isFinite(s.idleMs) && Number.isFinite(s.lastUsedAt)
+        && s.expiresAt - now > SHARED_SESSION_REFRESH_MS && now - s.lastUsedAt < s.idleMs - SHARED_SESSION_REFRESH_MS;
+    }
+    function readSharedSession() {
+      if (sharedUsable(sharedState.session)) return sharedState.session;
+      let stored = null;
+      try { stored = JSON.parse(localStorage.getItem(SHARED_SESSION_KEY) || 'null'); } catch { stored = null; }
+      if (sharedUsable(stored)) { sharedState.session = stored; return stored; }
+      sharedState.session = null;
+      if (stored) { try { localStorage.removeItem(SHARED_SESSION_KEY); } catch {} }
+      return null;
+    }
+    function clearSharedSession(token) {
+      if (sharedState.session?.token === token) sharedState.session = null;
+      try {
+        const stored = JSON.parse(localStorage.getItem(SHARED_SESSION_KEY) || 'null');
+        if (!stored || stored.token === token) localStorage.removeItem(SHARED_SESSION_KEY);
+      } catch {}
+    }
+    function markSharedUsed(token, at) {
+      const s = sharedState.session;
+      if (!s || s.token !== token || s.lastUsedAt >= at) return;
+      s.lastUsedAt = at;
+      try { localStorage.setItem(SHARED_SESSION_KEY, JSON.stringify(s)); } catch {}
+    }
+    function recaptchaReady() { return !!(window.grecaptcha?.enterprise?.ready && window.grecaptcha?.enterprise?.execute); }
+    // 第一次需要共用額度時才載入 reCAPTCHA（用自己金鑰的人完全不載入）
+    function loadRecaptcha() {
+      if (recaptchaReady()) return Promise.resolve(window.grecaptcha.enterprise);
+      if (!sharedState.recaptchaPromise) {
+        sharedState.recaptchaPromise = new Promise((resolve, reject) => {
+          let done = false;
+          const fail = () => { if (done) return; done = true; sharedState.recaptchaPromise = null; reject(new Error('安全驗證載入失敗，請檢查網路後再試。')); };
+          const script = document.createElement('script');
+          script.src = `https://www.google.com/recaptcha/enterprise.js?render=${encodeURIComponent(SHARED_RECAPTCHA_SITE_KEY)}`;
+          script.async = true;
+          script.onerror = () => { script.remove(); fail(); };
+          document.head.append(script);
+          const started = Date.now();
+          const poll = () => {
+            if (done) return;
+            if (recaptchaReady()) { done = true; resolve(window.grecaptcha.enterprise); return; }
+            if (Date.now() - started >= SHARED_TIMEOUT_MS) { fail(); return; }
+            setTimeout(poll, 50);
+          };
+          poll();
+        });
+      }
+      return sharedState.recaptchaPromise;
+    }
+    async function requestRecaptchaToken() {
+      const enterprise = await loadRecaptcha();
+      const token = await new Promise((resolve, reject) => {
+        enterprise.ready(() => { Promise.resolve(enterprise.execute(SHARED_RECAPTCHA_SITE_KEY, { action: SHARED_RECAPTCHA_ACTION })).then(resolve, reject); });
+      });
+      if (typeof token !== 'string' || !token) throw new Error('安全驗證沒有通過，請重新整理再試。');
+      return token;
+    }
+    async function createSharedSession() {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), SHARED_TIMEOUT_MS);
+      try {
+        // 逾時涵蓋整段驗證：ready／execute 卡住也會結束，下一次操作重新取證（Codex 實作審 R1 #7）
+        const recaptchaToken = await Promise.race([
+          requestRecaptchaToken(),
+          new Promise((_, reject) => ctl.signal.addEventListener('abort', () => reject(new Error('安全驗證逾時，請再試一次。')), { once: true })),
+        ]);
+        const requestedAt = Date.now();
+        const res = await fetch(`${SHARED_API_BASE}/v1/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recaptchaToken }), signal: ctl.signal });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          const err = new Error(JSON.stringify(data || { error: { message: `HTTP ${res.status}` } }));
+          err.sharedCode = data?.error?.code || '';
+          if (res.status === 503 && err.sharedCode === 'service_not_configured') { sharedState.disabledAll = true; updateApiKeyPrompt(); }
+          throw err;
+        }
+        const s = {
+          token: String(data?.token || ''), expiresAt: Number(data?.expiresAt), idleMs: Number(data?.idleExpiresAt) - Date.now(), lastUsedAt: requestedAt,
+          models: Array.isArray(data?.models) ? data.models.map(String) : SHARED_DEFAULT_MODELS.slice(),
+          ttsModels: Array.isArray(data?.ttsModels) ? data.ttsModels.map(String) : [],
+          ocr: data?.ocr && Array.isArray(data.ocr.details) ? { models: (data.ocr.models || []).map(String), details: data.ocr.details.map(String) } : null,
+        };
+        if (!s.token || !Number.isFinite(s.expiresAt) || !Number.isFinite(s.idleMs)) throw new Error('共用服務回應格式不正確。');
+        sharedState.session = s;
+        try { localStorage.setItem(SHARED_SESSION_KEY, JSON.stringify(s)); } catch {}
+        return s;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    // 同時要通行證的請求共用同一個取得中的 Promise
+    function getSharedSession(signal) {
+      const s = readSharedSession();
+      if (s) return Promise.resolve(s);
+      if (!sharedState.sessionPromise) sharedState.sessionPromise = createSharedSession().finally(() => { sharedState.sessionPromise = null; });
+      const p = sharedState.sessionPromise;
+      if (!signal) return p;
+      return new Promise((resolve, reject) => {
+        if (signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+        const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+        signal.addEventListener('abort', onAbort, { once: true });
+        p.then(v => { signal.removeEventListener('abort', onAbort); resolve(v); }, e => { signal.removeEventListener('abort', onAbort); reject(e); });
+      });
+    }
+    function retryAfterMs(res, fallbackMs) {
+      const v = Number(res.headers.get('retry-after'));
+      return Number.isFinite(v) && v > 0 ? v * 1000 : fallbackMs;
+    }
+    // 依錯誤代碼記狀態（SPEC §2.4-6）：每日類＝標成今天用完；每分鐘上限＝暫停自動翻譯到 Retry-After；422 不標記
+    function noteSharedError(res, code, path) {
+      const kind = sharedKindOf(path);
+      if (SHARED_DAY_CODES.has(code)) {
+        if (SHARED_BUDGET_CODES.has(code)) sharedState.exhausted.all = nextTaiwanMidnight();
+        else sharedState.exhausted[kind] = nextTaiwanMidnight();
+        updateApiKeyPrompt();
+      } else if (code === 'ip_rate_limit_reached' && kind === 'llm') {
+        const ms = Math.min(retryAfterMs(res, 60000), 60000);
+        sharedState.pausedUntil = Date.now() + ms;
+        clearTimeout(sharedState.resumeTimer);
+        sharedState.resumeTimer = setTimeout(() => {
+          sharedState.pausedUntil = 0;
+          if (state.auto && el.src.value.trim()) translateAll().catch(() => {});
+        }, ms);
+      } else if (code === 'service_not_configured') {
+        sharedState.disabledPaths.add(path);
+        updateApiKeyPrompt();
+      }
+    }
+    // 送共用後台：401 通行證失效只重新驗證一次；*_budget_busy 依 Retry-After 自動重試最多 3 次；其他錯誤原樣回給呼叫端
+    async function sharedFetch(path, payload, signal) {
+      let reauthed = false;
+      let busy = 0;
+      for (;;) {
+        const s = await getSharedSession(signal);
+        const startedAt = Date.now();
+        const res = await fetch(`${SHARED_API_BASE}${path}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${s.token}` }, body: JSON.stringify(payload), signal,
+        });
+        if (res.ok) { markSharedUsed(s.token, startedAt); return res; }
+        const data = await res.clone().json().catch(() => null);
+        const code = data?.error?.code || '';
+        if (res.status === 401 && SHARED_REAUTH_CODES.has(code) && !reauthed) { reauthed = true; clearSharedSession(s.token); continue; }
+        if (res.status === 429 && /_budget_busy$/.test(code) && busy < SHARED_BUSY_RETRIES) { busy++; await sharedSleep(retryAfterMs(res, 5000), signal); continue; }
+        noteSharedError(res, code, path);
+        return res;
+      }
+    }
+    // OpenAI chat/completions：有自己的金鑰照舊直連；沒有就送共用後台並帶 op（請求本文格式不變）
+    function openaiFetch(op, body, signal) {
+      if (state.apiKey || !sharedRouteOk('/v1/chat')) {
+        return fetch(`${CONFIG.API_BASE}/chat/completions`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.apiKey}` }, body: JSON.stringify(body), signal,
+        });
+      }
+      return sharedFetch('/v1/chat', { op, ...body }, signal);
+    }
+
     function ensureApiKey(openSettingsOnMissing = false) {
       if (loadSavedApiKey()) return true;
+      if (sharedRouteOk('/v1/chat')) return true; // 共用額度：手動操作永遠會送出，額度用完由後台回覆
       showError('請先在「設定」輸入 API Key');
       if (openSettingsOnMissing) openSettings(true);
       return false;
@@ -3619,20 +4020,47 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       persistConfig(STORAGE_KEYS.AUTO_REFINE, state.autoRefine ? '1' : '0');
     });
 
+    el.ttsRate && el.ttsRate.addEventListener('change', (e) => {
+      const r = parseFloat(e.target.value);
+      state.ttsRate = CONFIG.TTS_RATES.includes(r) ? r : 1;
+      persistConfig(STORAGE_KEYS.TTS_RATE, String(state.ttsRate));
+      if (state.audioEl) {
+        state.audioEl.defaultPlaybackRate = state.ttsRate;
+        state.audioEl.playbackRate = state.ttsRate;
+      }
+    });
+
     el.ttsMode && el.ttsMode.addEventListener('change', (e) => {
+      // 存檔中改朗讀模式或金鑰：每段合成都讀當下設定，會混入另一種音訊 → 取消存檔
+      if (state.recording && !state.recWriting && state.recController) {
+        try { state.recController.abort(); } catch {}
+        showError('設定已變更，已取消存檔');
+      }
       state.ttsMode = e.target.value;
       state.ttsResolvedVoice = {}; // 換模式要重新解析語音
       state.ttsNoKeyWarned = false;
       persistConfig(STORAGE_KEYS.TTS_MODE, state.ttsMode);
+      if (el.ttsKey) el.ttsKey.value = currentTtsKey(); // 欄位換成這個模式自己的金鑰
       syncTtsModeUi();
       if (state.speaking) stopSpeaking();
     });
 
     el.ttsKey && el.ttsKey.addEventListener('input', (e) => {
-      state.ttsApiKey = e.target.value.trim();
+      // 存檔中改朗讀模式或金鑰：每段合成都讀當下設定，會混入另一種音訊 → 取消存檔
+      if (state.recording && !state.recWriting && state.recController) {
+        try { state.recController.abort(); } catch {}
+        showError('設定已變更，已取消存檔');
+      }
+      const val = e.target.value.trim();
+      if (state.ttsMode === 'gemini') {
+        state.ttsApiKey = val;
+        persistConfig(STORAGE_KEYS.TTS_KEY, val);
+      } else if (state.ttsMode === 'wavenet' || state.ttsMode === 'chirp3') {
+        state.ttsCloudKey = val;
+        persistConfig(STORAGE_KEYS.CLOUD_TTS_KEY, val);
+      }
       state.ttsResolvedVoice = {};
       state.ttsNoKeyWarned = false;
-      persistConfig(STORAGE_KEYS.TTS_KEY, state.ttsApiKey);
       syncTtsModeUi();
     });
 
@@ -3661,9 +4089,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
     // --- TTS ---
     el.btnSpeakSrc.addEventListener('click', () => toggleSpeak(0));
-    el.btnRecSrc && el.btnRecSrc.addEventListener('click', () => recordPanel(0));
-    el.btnRec1 && el.btnRec1.addEventListener('click', () => recordPanel(1));
-    el.btnRec2 && el.btnRec2.addEventListener('click', () => recordPanel(2));
+    el.btnRecSrc && el.btnRecSrc.addEventListener('click', () => saveToLibrary(0));
+    el.btnRec1 && el.btnRec1.addEventListener('click', () => saveToLibrary(1));
+    el.btnRec2 && el.btnRec2.addEventListener('click', () => saveToLibrary(2));
     el.btnSpeak1.addEventListener('click', () => toggleSpeak(1));
     el.btnSpeak2.addEventListener('click', () => toggleSpeak(2));
     el.stopFab.addEventListener('click', stopSpeaking);
@@ -3734,12 +4162,22 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       };
       armWatchdog(CONFIG.TTS_TIMEOUT_MS);
 
-      if (state.ttsMode !== 'local' && !state.ttsApiKey && !state.ttsNoKeyWarned) {
+      // 音檔庫優先：同文、同語言、同模式、同聲音已存檔 → 直接播放，不檢查金鑰、不呼叫 API
+      if (state.ttsMode !== 'local') {
+        const hit = await findLibraryItemFor(text, lang, cfg, state.ttsMode);
+        if (myGen !== state.ttsGen) return; // 查庫期間被停止或看門狗逾時：不要再開始播放
+        if (hit) {
+          await speakFromLibrary(hit, myGen, armWatchdog, onDone);
+          return;
+        }
+      }
+
+      if (state.ttsMode !== 'local' && !hasTtsAccess() && !state.ttsNoKeyWarned) {
         state.ttsNoKeyWarned = true;
         showError('尚未填入 Google TTS API Key，本次使用瀏覽器內建語音（設定 → Google TTS API Key）');
       }
 
-      if (state.ttsMode !== 'local' && state.ttsApiKey) {
+      if (state.ttsMode !== 'local' && hasTtsAccess()) {
         const controller = new AbortController();
         state.ttsController = controller;
         try {
@@ -3749,6 +4187,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           return;
         } catch (e) {
           if (isAbortError(e) || myGen !== state.ttsGen) return;
+          // 取消還在合成的段落（例如提前送出的第二段），免得改本機後還在計費、又把語音標籤改回雲端
+          try { controller.abort(); } catch {}
           if (state.audioEl) {
             try {
               state.audioEl.pause();
@@ -3847,6 +4287,27 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       return splitForTtsRanges(text, maxChars).map(r => r.text);
     }
 
+    // 雲端朗讀用：把第一段再拆成「短開頭＋其餘」，第一個請求很快回來就能開口。
+    // 開頭只切在句讀或空白處（英文不會切在單字中間）；切不出合適的開頭就維持原樣。
+    function splitFirstRangeShort(text, ranges) {
+      const r0 = ranges[0];
+      if (!r0 || r0.end - r0.start <= CONFIG.TTS_CLOUD_FIRST_MAX_CHARS) return ranges;
+      const sub = splitForTtsRanges(text.slice(r0.start, r0.end), CONFIG.TTS_CLOUD_FIRST_MAX_CHARS);
+      if (sub.length < 2) return ranges;
+      // 開頭太短（例如只有標題）就再併一句，免得唸完時下一段還沒合成好
+      const k = (sub[0].end - sub[0].start < CONFIG.TTS_CLOUD_FIRST_MIN_CHARS && sub.length > 2) ? 2 : 1;
+      const headStart = r0.start + sub[0].start;
+      const headEnd = r0.start + sub[k - 1].end;
+      const restStart = r0.start + sub[k].start;
+      const atBoundary = /[。！？!?．.，、,;；:：」』）)"'\s]/.test(text[headEnd - 1] || '') || /\s/.test(text[headEnd] || '');
+      if (!atBoundary) return ranges;
+      return [
+        { start: headStart, end: headEnd, text: text.slice(headStart, headEnd) },
+        { start: restStart, end: r0.end, text: text.slice(restStart, r0.end) },
+        ...ranges.slice(1),
+      ];
+    }
+
     function pickLocalVoice(localLang) {
       const voices = speechSynthesis.getVoices();
       const base = localLang.split('-')[0];
@@ -3898,9 +4359,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const u = new SpeechSynthesisUtterance(chunks[idx++]);
         setTtsHighlight(state.ttsWhich, r.start, r.end);
         u.lang = localLang;
+        u.rate = state.ttsRate;
         if (voice) u.voice = voice;
         state.ttsUtterance = u; // 持有參考，避免 GC
-        armWatchdog(CONFIG.TTS_CHUNK_WATCHDOG_MS);
+        armWatchdog(CONFIG.TTS_CHUNK_WATCHDOG_MS / Math.min(1, state.ttsRate)); // 放慢時看門狗放寬
         u.onend = () => { if (myGen === state.ttsGen) next(); };
         u.onerror = (ev) => {
           if (myGen !== state.ttsGen) return;
@@ -3918,14 +4380,22 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
     // 單次合成，不含降級邏輯。語音名稱無效時丟出帶 voiceUnavailable 標記的錯誤。
     async function synthesizeCloud(text, langCode, voiceName, signal) {
-      // Cloud TTS 不接受 ?key=API_KEY（會回 "API keys are not supported by this API"），
-      // 只收 OAuth2 存取權杖，因此改走 Authorization: Bearer。
+      // 標準 Cloud API 金鑰（限 Text-to-Speech）放 x-goog-api-key 標頭可用（2026-10-24 實測）；
+      // ya29. 開頭的是 gcloud 取得的 OAuth2 權杖，照舊走 Authorization: Bearer。
+      // AI Studio 發的 AQ. Gemini 金鑰不能用在 Cloud TTS。
       const url = `${CONFIG.TTS_BASE}/text:synthesize`;
-      const res = await fetch(url, {
+      const cred = state.ttsCloudKey;
+      const authHeader = cred.startsWith('ya29.')
+        ? { 'Authorization': `Bearer ${cred}` }
+        : { 'x-goog-api-key': cred };
+      // 沒有自己的 Cloud TTS 金鑰：走共用後台（後台用服務帳戶呼叫，回傳同樣的 { audioContent }）
+      const res = (!cred && sharedRouteOk('/v1/tts/cloud'))
+        ? await sharedFetch('/v1/tts/cloud', { text, languageCode: langCode, voiceName }, signal)
+        : await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${state.ttsApiKey}`,
+          ...authHeader,
         },
         body: JSON.stringify({
           input: { text },
@@ -3946,7 +4416,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         }
         const err = new Error(errMsg);
         // 僅「語音不存在／不支援」才值得換下一個語音；配額、金鑰、計費錯誤換了也一樣會失敗。
-        err.voiceUnavailable = res.status === 400 && /does not exist|not supported|Invalid voice|no voice/i.test(errMsg);
+        err.voiceUnavailable = res.status === 400 && /does not exist|not supported|Invalid voice|no voice|共用額度不提供這個聲音/i.test(errMsg);
         throw err;
       }
 
@@ -4021,11 +4491,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const prompt = g.style ? `${g.style}\n${text}` : text;
       let lastErr = null;
 
-      const models = CONFIG.GEMINI_TTS_MODELS;
-      const start = Math.max(0, models.indexOf(state.ttsResolvedVoice.__geminiModel));
+      // 沒有自己的 Gemini 金鑰：走共用後台，模型只用後台核價過的 ttsModels（SPEC §2.2）
+      const shared = !state.ttsApiKey && sharedRouteOk('/v1/tts/gemini');
+      const models = shared ? ((await getSharedSession(signal)).ttsModels || []) : CONFIG.GEMINI_TTS_MODELS;
+      const start = shared ? 0 : Math.max(0, models.indexOf(state.ttsResolvedVoice.__geminiModel));
       for (let i = start; i < models.length; i++) {
         const model = models[i];
-        const res = await fetch(`${CONFIG.GEMINI_TTS_BASE}/models/${model}:generateContent`, {
+        const res = shared
+          ? await sharedFetch('/v1/tts/gemini', { model, text, voice, ...(g.style ? { style: g.style } : {}) }, signal)
+          : await fetch(`${CONFIG.GEMINI_TTS_BASE}/models/${model}:generateContent`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -4045,8 +4519,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           let errMsg = `Gemini TTS Error: ${res.status}`;
           try { errMsg = JSON.parse(await res.text()).error?.message || errMsg; } catch {}
           lastErr = new Error(errMsg);
-          // 只有「模型不存在／不支援」才換下一個模型 ID
-          if (res.status === 404 || /not found|not supported|does not exist|unsupported model/i.test(errMsg)) continue;
+          // 只有「模型不存在／不支援」才換下一個模型 ID（共用後台回 400 invalid_model）
+          if (res.status === 404 || /not found|not supported|does not exist|unsupported model|invalid_model/i.test(errMsg)) continue;
           throw lastErr;
         }
 
@@ -4054,7 +4528,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
         if (!b64) throw new Error('Gemini TTS 沒有回傳音訊資料');
 
-        if (state.ttsResolvedVoice.__geminiModel !== model) {
+        if (!shared && state.ttsResolvedVoice.__geminiModel !== model) {
           if (i > 0) console.warn(`Gemini TTS model "${models[0]}" unavailable, using "${model}"`);
           state.ttsResolvedVoice.__geminiModel = model;
         }
@@ -4158,17 +4632,25 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       return new Audio(`data:audio/mp3;base64,${chunk.b64}`);
     }
 
-    function playToEnd(audio, myGen, armWatchdog) {
+    function playToEnd(audio, myGen, armWatchdog, rate) {
+      const r = rate || state.ttsRate; // 練習回放自己的錄音時固定 1.0
       return new Promise((resolve, reject) => {
         let settled = false;
         const done = (fn, arg) => { if (!settled) { settled = true; fn(arg); } };
         audio.onended = () => done(resolve);
+        // 停止朗讀只會 pause，不會觸發 ended；stopSpeaking 先遞增 ttsGen 再 pause，
+        // 用世代不符判斷「被停止」，讓呼叫端的 finally 能釋放 Gemini WAV 的 object URL
+        audio.onpause = () => { if (myGen !== state.ttsGen) done(resolve); };
         audio.onerror = () => done(reject, new Error('Cloud TTS audio playback failed'));
         // 看門狗依實際音訊長度設定，長段落不會再被固定 60 秒砍掉
         audio.onloadedmetadata = () => {
           const d = audio.duration;
-          armWatchdog(Number.isFinite(d) && d > 0 ? d * 1000 + 30000 : CONFIG.TTS_TIMEOUT_MS);
+          // 放慢播放時實際時間會變長，看門狗要跟著放寬
+          armWatchdog(Number.isFinite(d) && d > 0 ? d * 1000 / r + 30000 : CONFIG.TTS_TIMEOUT_MS);
         };
+        // 新音源載入時 playbackRate 會被重設為 defaultPlaybackRate，兩個都要設
+        audio.defaultPlaybackRate = r;
+        audio.playbackRate = r;
         audio.play().catch(e => done(reject, e));
         if (myGen !== state.ttsGen) done(resolve);
       });
@@ -4178,20 +4660,30 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     // 並在播放目前段落時預先取得下一段，減少段落間的空白。
 
     async function speakCloudChunked(text, cfg, myGen, armWatchdog, signal) {
-      const ranges = splitForTtsRanges(text, CONFIG.TTS_CLOUD_MAX_CHARS);
+      const ranges = splitFirstRangeShort(text, splitForTtsRanges(text, CONFIG.TTS_CLOUD_MAX_CHARS));
       const chunks = ranges.map(r => r.text);
       if (!chunks.length) return;
 
       let pending = fetchVerifiedParts(chunks[0], cfg, signal);
+      // 第二段與第一段同時開始合成：第一段很短，等它唸完才送第二段會出現空檔。
+      // Gemini TTS 每分鐘請求數有限，並行容易回 429，所以 Gemini 維持一段接一段。
+      let early = (chunks.length > 1 && state.ttsMode !== 'gemini') ? fetchVerifiedParts(chunks[1], cfg, signal) : null;
+      if (early) early.catch(() => {}); // 錯誤留到輪到它時的 await 再處理，避免未處理的 rejection
       for (let i = 0; i < chunks.length; i++) {
         armWatchdog(CONFIG.TTS_TIMEOUT_MS); // 取音訊階段
         const parts = await pending;
         if (myGen !== state.ttsGen || signal.aborted) return;
 
-        // 先送出下一段的請求，讓網路往返與播放重疊
-        pending = (i + 1 < chunks.length)
-          ? fetchVerifiedParts(chunks[i + 1], cfg, signal).catch(e => { throw e; })
-          : null;
+        // 先送出下一段的請求，讓網路往返與播放重疊（第二段已提早送出）
+        if (early) {
+          pending = early;
+          early = null;
+        } else if (i + 1 < chunks.length) {
+          pending = fetchVerifiedParts(chunks[i + 1], cfg, signal);
+          pending.catch(() => {}); // 同上：播放中預取失敗時，錯誤等輪到這段的 await 再丟出
+        } else {
+          pending = null;
+        }
 
         setTtsHighlight(state.ttsWhich, ranges[i].start, ranges[i].end);
         for (const part of parts) {
@@ -4235,6 +4727,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       if (el.ttsNowVoice) el.ttsNowVoice.textContent = '';
     }
 
+    // 目前朗讀模式要用的金鑰：Gemini 與 Cloud 各存各的，本機模式不需要
+    function currentTtsKey() {
+      if (state.ttsMode === 'gemini') return state.ttsApiKey;
+      if (state.ttsMode === 'wavenet' || state.ttsMode === 'chirp3') return state.ttsCloudKey;
+      return '';
+    }
+
     function syncTtsModeUi() {
       if (!el.ttsMode) return;
       const mode = state.ttsMode;
@@ -4242,17 +4741,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       if (el.ttsKeyField) el.ttsKeyField.style.display = needsKey ? '' : 'none';
       if (!el.ttsModeHint) return;
       const isCloud = mode === 'wavenet' || mode === 'chirp3';
-      if (el.ttsKeyLabel) el.ttsKeyLabel.textContent = isCloud ? 'OAuth2 存取權杖' : 'Gemini API Key';
-      if (el.ttsKey) el.ttsKey.placeholder = isCloud ? 'ya29.…' : 'AIza…';
-      if (el.ttsKeyLink) {
-        el.ttsKeyLink.href = isCloud
-          ? 'https://cloud.google.com/text-to-speech/docs/authentication'
-          : 'https://aistudio.google.com/app/apikey';
-        el.ttsKeyLink.textContent = isCloud ? '如何取得 OAuth2 存取權杖' : '取得 Gemini API Key';
-      }
+      if (el.ttsKeyLabel) el.ttsKeyLabel.textContent = isCloud ? 'Cloud TTS API 金鑰' : 'Gemini API Key';
+      if (el.ttsKey) el.ttsKey.placeholder = 'AIza…';
+      if (el.ttsKeyConsole) el.ttsKeyConsole.style.display = isCloud ? '' : 'none'; // 主控台連結只在 Cloud 模式顯示
       if (el.ttsKeyHint) {
         el.ttsKeyHint.innerHTML = isCloud
-          ? 'Cloud TTS <b>不接受 API 金鑰</b>，只收 OAuth2 權杖。請執行 <code>gcloud auth print-access-token</code> 並貼上結果——權杖約 1 小時後失效，需重新取得。日常使用建議選 Gemini TTS。'
+          ? '與 Gemini 金鑰<b>分開保存</b>。請用限定 Cloud Text-to-Speech 的 Google Cloud API 金鑰：按右側「主控台」，在 API 金鑰清單找 <code>cloud-tts-browser</code> →「顯示金鑰」→ 複製；或執行 <code>Cloud-TTS-key-tools\\取得Cloud TTS金鑰.cmd</code>。AI Studio 發的 <code>AQ.</code> 金鑰不能用在這裡；<code>ya29.</code> 開頭的 OAuth2 權杖也可貼上，但約 1 小時失效。'
           : '與上方 OpenAI API Key <b>不同</b>。到 Google AI Studio（aistudio.google.com）→ Get API key 建立，貼上以 <code>AIza</code> 開頭的字串即可。';
       }
 
@@ -4261,13 +4755,303 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       } else if (mode === 'gemini') {
         el.ttsModeHint.textContent = '與 Chirp 3 HD 同一批音色，且可直接用 API 金鑰從瀏覽器呼叫。無免費額度，約 $0.015／分鐘語音。';
       } else if (mode === 'wavenet') {
-        el.ttsModeHint.textContent = '三語皆為 WaveNet，約 $4／100 萬字元。需 OAuth2 權杖。';
+        el.ttsModeHint.textContent = '三語皆為 WaveNet，約 $4／100 萬字元。需 Cloud API 金鑰。';
       } else {
-        el.ttsModeHint.textContent = '日文／英文使用 Chirp 3 HD、繁體中文因 Google 尚未提供 cmn-TW 而仍為 WaveNet。需 OAuth2 權杖。';
+        el.ttsModeHint.textContent = '日文／英文使用 Chirp 3 HD、繁體中文因 Google 尚未提供 cmn-TW 而仍為 WaveNet。需 Cloud API 金鑰。';
       }
-      if (needsKey && !state.ttsApiKey) {
-        el.ttsModeHint.textContent += isCloud ? ' ⚠ 尚未填入權杖，目前仍會使用內建語音。' : ' ⚠ 尚未填入金鑰，目前仍會使用內建語音。';
+      if (needsKey && !hasTtsAccess()) {
+        el.ttsModeHint.textContent += ' ⚠ 尚未填入金鑰，目前仍會使用內建語音。';
+      } else if (needsKey && !currentTtsKey()) {
+        el.ttsModeHint.textContent += '（沒有填金鑰時使用共用額度）';
       }
+    }
+
+    // ===== 音檔庫（IndexedDB）=====
+    // Chrome 的 file:// 頁面共用同一個儲存空間，persist() 實測為 false（2026-10-24）：
+    // 資料可能因清除瀏覽資料而消失，介面要提示下載備份。
+    let _audioLibDbPromise = null;
+    let _audioLibBlockedWarned = false;
+    function audioLibOpen() {
+      if (_audioLibDbPromise) return _audioLibDbPromise;
+      const p = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) { reject(new Error('此瀏覽器不支援 IndexedDB')); return; }
+        let settled = false;
+        const req = indexedDB.open(CONFIG.AUDIOLIB_DB, CONFIG.AUDIOLIB_DB_VERSION);
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          reject(new Error('音檔庫被其他三語書房分頁占用，請關閉或重新整理那些分頁後再試'));
+        }, CONFIG.AUDIOLIB_OPEN_TIMEOUT_MS);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('items')) {
+            const items = db.createObjectStore('items', { keyPath: 'id' });
+            items.createIndex('matchKey', 'matchKey', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+          if (!db.objectStoreNames.contains('practice')) db.createObjectStore('practice', { keyPath: 'itemId' });
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          if (settled) { db.close(); return; } // 逾時後才到的連線沒有人持有，直接關掉
+          settled = true;
+          clearTimeout(timer);
+          // 其他分頁要升級或刪除時讓出；同時清掉快取，下一次重新開啟而不是拿到已關閉的連線
+          db.onversionchange = () => {
+            db.close();
+            if (_audioLibDbPromise === p) _audioLibDbPromise = null;
+          };
+          resolve(db);
+        };
+        req.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(req.error || new Error('無法開啟音檔庫'));
+        };
+        // 被擋住時只提示、繼續等待（舊版分頁沒有 onversionchange，要使用者關閉或重新整理）
+        req.onblocked = () => {
+          if (_audioLibBlockedWarned) return;
+          _audioLibBlockedWarned = true;
+          showError('其他三語書房分頁正在使用音檔庫，請關閉或重新整理那些分頁');
+        };
+      });
+      _audioLibDbPromise = p;
+      p.catch(() => { if (_audioLibDbPromise === p) _audioLibDbPromise = null; }); // 失敗時允許下次重試
+      return p;
+    }
+
+    function idbRequest(req) {
+      return new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // 比對鍵：要求的聲音與風格，不含實際後備的聲音或 Gemini 模型（存好的音檔不因模型下線而失效）
+    async function audioLibMatchKey({ lang, mode, voiceRequested, style, segMax, text }) {
+      const raw = JSON.stringify([CONFIG.AUDIOLIB_SCHEMA, lang, mode, voiceRequested, style || '', segMax, text]);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function audioLibFind(matchKey) {
+      const db = await audioLibOpen();
+      const item = await idbRequest(db.transaction('items', 'readonly').objectStore('items').index('matchKey').get(matchKey));
+      return item || null;
+    }
+
+    async function audioLibList() {
+      const db = await audioLibOpen();
+      const items = await idbRequest(db.transaction('items', 'readonly').objectStore('items').getAll());
+      return items.sort((a, b) => b.createdAt - a.createdAt);
+    }
+
+    async function audioLibGetBlob(id, segIndex) {
+      const db = await audioLibOpen();
+      return idbRequest(db.transaction('blobs', 'readonly').objectStore('blobs').get([id, segIndex]));
+    }
+
+    // 單一交易寫入項目＋所有 Blob。呼叫前所有非同步工作必須已完成（交易開啟後不能 await 其他事），
+    // 以 oncomplete 判定成功；任何一筆失敗整個交易回滾。
+    async function audioLibPut(item, blobs) {
+      const db = await audioLibOpen();
+      return new Promise((resolve, reject) => {
+        let tx = null;
+        try {
+          tx = db.transaction(['items', 'blobs'], 'readwrite');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('寫入音檔庫失敗'));
+          tx.onabort = () => reject(tx.error || new Error('寫入音檔庫被中止'));
+          tx.objectStore('items').put(item);
+          const store = tx.objectStore('blobs');
+          blobs.forEach((b, i) => store.put(b, [item.id, i]));
+        } catch (e) {
+          try { if (tx) tx.abort(); } catch {}
+          reject(e);
+        }
+      });
+    }
+
+    async function audioLibDelete(id) {
+      const db = await audioLibOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(['items', 'blobs', 'practice'], 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('刪除被中止'));
+        tx.objectStore('items').delete(id);
+        tx.objectStore('practice').delete(id);
+        // [id] < [id, 任何數字] < [id, []]（IndexedDB 鍵排序：陣列大於數字）
+        tx.objectStore('blobs').delete(IDBKeyRange.bound([id], [id, []]));
+      });
+    }
+
+    async function audioLibClear() {
+      const db = await audioLibOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(['items', 'blobs', 'practice'], 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('清除被中止'));
+        tx.objectStore('items').clear();
+        tx.objectStore('blobs').clear();
+        tx.objectStore('practice').clear();
+      });
+    }
+
+    // 逐步口譯練習紀錄：{ itemId, updatedAt, layouts: {lengthKey: [[s,e],…]}, segStats: {lang: {segIndex: {...}}} }
+    async function practiceGet(itemId) {
+      const db = await audioLibOpen();
+      const rec = await idbRequest(db.transaction('practice', 'readonly').objectStore('practice').get(itemId));
+      return { itemId, updatedAt: 0, layouts: {}, segStats: {}, ...(rec || {}) };
+    }
+
+    async function practicePut(rec) {
+      const db = await audioLibOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('practice', 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('練習紀錄寫入被中止'));
+        tx.objectStore('practice').put({ ...rec, updatedAt: Date.now() });
+      });
+    }
+
+    // 比對用的「要求的聲音」：Cloud 取該模式語音鏈第一個；Gemini 取設定的聲音與風格指示
+    function audioLibVoiceSpec(cfg, mode) {
+      if (mode === 'gemini') return { voiceRequested: cfg.gemini?.voice || 'Kore', style: cfg.gemini?.style || '' };
+      const chain = (cfg.voices && (cfg.voices[mode] || cfg.voices.wavenet)) || [];
+      return { voiceRequested: chain[0] || '', style: '' };
+    }
+
+    // 面板語言（與 toggleSpeak() 相同的判斷），供存檔與音檔庫使用
+    function panelLang(which, text) {
+      if (which === 0) return state.detected || resolveSrcLang(text);
+      const srcLang = state.detected || resolveSrcLang(el.src.value);
+      return getTargets(srcLang)[which - 1];
+    }
+
+    function formatDuration(secs) {
+      if (!secs) return '—';
+      const s = Math.round(secs);
+      return `${Math.floor(s / 60)} 分 ${String(s % 60).padStart(2, '0')} 秒`;
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    // ===== 逐步口譯練習：純函式（組題、調整、紀錄彙整）=====
+    // 每段秒數；讀不到時（Cloud 的 seconds 為 0）以字數估算
+    function practiceSegSeconds(item, cfg) {
+      const cps = (cfg && cfg.charsPerSec) || 5;
+      return item.segments.map(s => (s.seconds > 0 ? s.seconds : (s.end - s.start) / cps));
+    }
+
+    // 自動組題：依序累加切片，累計達目標就收題；下一段是新段落且已達目標 60% 時提前收題；
+    // 最後不足目標 40% 的尾巴併入前一題（只有一題時不併）。回傳 [[startSeg, endSeg], …]（含頭含尾）
+    function buildPracticeLayout(item, secs, targetSec) {
+      const n = item.segments.length;
+      const out = [];
+      let start = 0;
+      let acc = 0;
+      for (let i = 0; i < n; i++) {
+        acc += secs[i];
+        const nextIsPara = i + 1 < n && item.text.slice(item.segments[i].end, item.segments[i + 1].start).includes('\n');
+        if (acc >= targetSec || (nextIsPara && acc >= targetSec * 0.6)) {
+          out.push([start, i]);
+          start = i + 1;
+          acc = 0;
+        }
+      }
+      if (start < n) {
+        if (out.length && acc < targetSec * 0.4) out[out.length - 1][1] = n - 1;
+        else out.push([start, n - 1]);
+      }
+      return out;
+    }
+
+    // 分組必須連續覆蓋 0..n-1（從資料庫讀回的分組可能已經不符，例如素材換過）
+    function practiceLayoutValid(layout, n) {
+      if (!Array.isArray(layout) || !layout.length) return false;
+      let expect = 0;
+      for (const r of layout) {
+        if (!Array.isArray(r) || r.length !== 2 || r[0] !== expect || r[1] < r[0]) return false;
+        expect = r[1] + 1;
+      }
+      return expect === n;
+    }
+
+    // 少一段：本題最後一段移到下一題開頭；沒有下一題時變成新的一題。本題只剩一段時回傳原陣列
+    function layoutShiftLess(layout, qi) {
+      const q = layout[qi];
+      if (!q || q[0] === q[1]) return layout;
+      const out = layout.map(r => r.slice());
+      const moved = out[qi][1];
+      out[qi][1] = moved - 1;
+      if (qi + 1 < out.length) out[qi + 1][0] = moved;
+      else out.push([moved, moved]);
+      return out;
+    }
+
+    // 多一段：把下一題第一段併進本題；下一題變空就移除。沒有下一題時回傳原陣列
+    function layoutShiftMore(layout, qi) {
+      if (!layout[qi] || qi + 1 >= layout.length) return layout;
+      const out = layout.map(r => r.slice());
+      out[qi][1] += 1;
+      out[qi + 1][0] += 1;
+      if (out[qi + 1][0] > out[qi + 1][1]) out.splice(qi + 1, 1);
+      return out;
+    }
+
+    const PRACTICE_VERDICT_RANK = { redo: 3, fix: 2, ok: 1 };
+
+    // 題目彙整：狀態取所含切片最差的結論、次數取最大、標籤取聯集、備註取最近更新那一段
+    function practiceAggregate(rec, lang, range) {
+      const stats = (rec.segStats && rec.segStats[lang]) || {};
+      let verdict = null;
+      let attempts = 0;
+      let note = '';
+      let noteAt = -1;
+      const tags = new Set();
+      for (let s = range[0]; s <= range[1]; s++) {
+        const st = stats[s];
+        if (!st) continue;
+        if (!verdict || (PRACTICE_VERDICT_RANK[st.lastVerdict] || 0) > (PRACTICE_VERDICT_RANK[verdict] || 0)) verdict = st.lastVerdict;
+        attempts = Math.max(attempts, st.attempts || 0);
+        (st.lastTags || []).forEach(t => tags.add(t));
+        if ((st.updatedAt || 0) > noteAt) { noteAt = st.updatedAt || 0; note = st.note || ''; }
+      }
+      return { verdict, attempts, tags: [...tags], note };
+    }
+
+    function practiceIsWeak(rec, lang, range) {
+      const stats = (rec.segStats && rec.segStats[lang]) || {};
+      for (let s = range[0]; s <= range[1]; s++) {
+        const v = stats[s] && stats[s].lastVerdict;
+        if (v === 'fix' || v === 'redo') return true;
+      }
+      return false;
+    }
+
+    // 評估寫到目前譯入語底下這一題的每一個切片；回傳新物件，不修改原紀錄
+    function practiceApplyAssessment(rec, lang, range, verdict, tags, note, now) {
+      const next = structuredClone(rec);
+      next.segStats = next.segStats || {};
+      const stats = next.segStats[lang] = next.segStats[lang] || {};
+      for (let s = range[0]; s <= range[1]; s++) {
+        const st = stats[s] = stats[s] || { attempts: 0, verdictCounts: { ok: 0, fix: 0, redo: 0 }, tagCounts: {}, lastTags: [], note: '' };
+        st.attempts += 1;
+        st.lastVerdict = verdict;
+        st.verdictCounts[verdict] = (st.verdictCounts[verdict] || 0) + 1;
+        tags.forEach(t => { st.tagCounts[t] = (st.tagCounts[t] || 0) + 1; });
+        st.lastTags = tags.slice();
+        st.note = note;
+        st.updatedAt = now;
+      }
+      return next;
     }
 
     // ===== 錄製：把整段朗讀合成成單一音檔 =====
@@ -4353,11 +5137,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
 
     // 手機上優先叫出系統分享選單（可直接丟 LINE／AirDrop／記事本），
-    // 桌機或不支援時退回一般下載。
+    // 桌機或不支援時退回一般下載。Windows／macOS 的 Chrome 也支援分享檔案，
+    // 只看 canShare 會讓桌機跳出系統分享視窗，所以先判斷是不是手機。
+    function isMobileDevice() {
+      const ua = navigator.userAgent || '';
+      // iPadOS 的 Safari 會假裝成 Macintosh，以觸控點數辨識
+      return /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    }
+
     async function deliverAudioFile(blob, filename) {
       try {
         const file = new File([blob], filename, { type: blob.type });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        if (isMobileDevice() && navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: filename });
           return 'shared';
         }
@@ -4376,96 +5167,1030 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       return 'downloaded';
     }
 
-    async function recordPanel(which) {
+    // Cloud MP3 的秒數：用 <audio> 讀 metadata；讀不到（或 5 秒逾時）回 0
+    function blobDurationSeconds(blob) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(blob);
+        const a = new Audio();
+        let timer = null;
+        let done = false;
+        const finish = (v) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          URL.revokeObjectURL(url);
+          resolve(v);
+        };
+        timer = setTimeout(() => finish(0), 5000);
+        a.preload = 'metadata';
+        a.onloadedmetadata = () => finish(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : 0);
+        a.onerror = () => finish(0);
+        a.src = url;
+      });
+    }
+
+    // ===== 存檔：朗讀以 120 字為一段合成、全部成功後一次寫入音檔庫（取代舊的「錄製＝直接下載」）=====
+    async function saveToLibrary(which) {
       if (state.recording) {
+        if (state.recWriting) return; // 已在寫入資料庫（數十毫秒），IndexedDB 交易無法取消
         if (state.recController) { try { state.recController.abort(); } catch {} }
         return;
       }
 
       const text = getOutputText(which);
-      if (!text?.trim()) { showError('沒有可錄製的內容'); return; }
-
+      if (!text?.trim()) { showError('沒有可存檔的內容'); return; }
       if (state.ttsMode === 'local') {
-        showError('瀏覽器內建語音無法錄製成檔案。請到設定改用 Gemini TTS 或 Cloud TTS。');
+        showError('瀏覽器內建語音無法存成音檔。請到設定改用 Gemini TTS 或 Cloud TTS。');
         return;
       }
-      if (!state.ttsApiKey) {
+      if (!hasTtsAccess()) {
         showError(state.ttsMode === 'gemini'
           ? '尚未填入 Gemini API Key（設定 → Gemini API Key）'
-          : '尚未填入 OAuth2 存取權杖（設定）');
+          : '尚未填入 Cloud TTS API 金鑰（設定）');
         return;
       }
-
-      let lang;
-      if (which === 0) {
-        lang = state.detected || resolveSrcLang(text);
-      } else {
-        const srcLang = state.detected || resolveSrcLang(el.src.value);
-        lang = getTargets(srcLang)[which - 1];
-      }
+      const lang = panelLang(which, text);
       const cfg = LANGUAGES[lang]?.tts;
       if (!cfg) { showError('此語言沒有可用的語音設定'); return; }
 
+      // 開始時固定快照：之後不再讀面板；模式或金鑰被改動時由 change／input 處理器取消
+      const mode = state.ttsMode;
+      const spec = audioLibVoiceSpec(cfg, mode);
+      const panelTexts = {};
+      for (const w of [0, 1, 2]) {
+        if (w === which) continue;
+        const t = getOutputText(w);
+        if (t && t.trim()) panelTexts[panelLang(w, t)] = t;
+      }
+
       const btn = getPanelRecBtn(which);
-      const origLabel = btn ? btn.textContent : '錄製';
+      const origLabel = btn ? btn.textContent : '存檔';
+      const setLabel = (s) => { if (btn) btn.textContent = s; };
       const controller = new AbortController();
+      const signal = controller.signal;
       state.recording = true;
       state.recController = controller;
 
-      const chunks = splitForTts(text, CONFIG.TTS_CLOUD_MAX_CHARS);
-      const parts = [];
-      let kind = null;
-
       try {
-        for (let i = 0; i < chunks.length; i++) {
-          if (btn) btn.textContent = `合成 ${i + 1}/${chunks.length}`;
-          const got = await fetchVerifiedParts(chunks[i], cfg, controller.signal);
-          if (controller.signal.aborted) return;
-          for (const g of got) {
-            kind = g.kind;
-            parts.push(base64ToBytes(g.b64));
-          }
+        const matchKey = await audioLibMatchKey({ lang, mode, ...spec, segMax: CONFIG.AUDIOLIB_SEG_MAX_CHARS, text });
+        if (signal.aborted) return;
+        const existing = await audioLibFind(matchKey);
+        if (signal.aborted) return;
+        if (existing) {
+          toast('這段內容已在音檔庫，不需重新生成（頂列「音檔」可播放或下載）');
+          return;
         }
-        if (!parts.length) { showError('沒有產生任何音訊'); return; }
 
-        let blob, ext;
-        if (kind === 'pcm') {
-          const rate = CONFIG.GEMINI_TTS_SAMPLE_RATE;
-          if (mp3EncoderAvailable()) {
-            if (btn) btn.textContent = '轉檔 0%';
-            blob = await pcmChunksToMp3Blob(parts, rate, (f) => {
-              if (btn) btn.textContent = `轉檔 ${Math.round(f * 100)}%`;
-            });
-            ext = 'mp3';
+        const ranges = splitForTtsRanges(text, CONFIG.AUDIOLIB_SEG_MAX_CHARS);
+        if (!ranges.length) { showError('沒有可存檔的內容'); return; }
+
+        const segParts = [];
+        let voiceActual = '';
+        for (let i = 0; i < ranges.length; i++) {
+          setLabel(`存檔 ${i + 1}/${ranges.length}`);
+          const parts = await fetchVerifiedParts(ranges[i].text, cfg, signal); // 循序，不並行（避免 Gemini 429）
+          if (signal.aborted) return;
+          if (!parts.length) throw new Error(`第 ${i + 1} 段沒有回傳音訊`);
+          const firstKind = segParts.length ? segParts[0][0].kind : parts[0].kind;
+          if (parts.some(p => p.kind !== firstKind)) throw new Error('音訊格式不一致（存檔期間設定可能被改動）');
+          // Gemini 最終截斷檢查：fetchVerifiedParts 在深度 3／少於 40 字／切半失敗時會直接接受結果
+          if (firstKind === 'pcm' && cfg.charsPerSec && ranges[i].text.length >= 40) {
+            const secs = parts.reduce((n, p) => n + pcmSeconds(p.b64), 0);
+            if (secs < (ranges[i].text.length / cfg.charsPerSec) * CONFIG.TTS_TRUNCATION_RATIO) {
+              throw new Error(`第 ${i + 1} 段疑似少唸，未存入音檔庫，請再試一次`);
+            }
+          }
+          if (!voiceActual) voiceActual = parts[0].label || '';
+          segParts.push(parts);
+        }
+
+        const kind = segParts[0][0].kind;
+        const useMp3 = kind === 'mp3' || mp3EncoderAvailable();
+        const blobs = [];
+        const segments = [];
+        for (let i = 0; i < segParts.length; i++) {
+          setLabel(`轉檔 ${i + 1}/${segParts.length}`);
+          const bytes = segParts[i].map(p => base64ToBytes(p.b64));
+          let blob, seconds;
+          if (kind === 'pcm') {
+            seconds = segParts[i].reduce((n, p) => n + pcmSeconds(p.b64), 0);
+            blob = useMp3
+              ? await pcmChunksToMp3Blob(bytes, CONFIG.GEMINI_TTS_SAMPLE_RATE)
+              : pcmChunksToWavBlob(bytes, CONFIG.GEMINI_TTS_SAMPLE_RATE);
           } else {
-            blob = pcmChunksToWavBlob(parts, rate);
-            ext = 'wav';
+            blob = concatMp3Blob(bytes);
+            seconds = await blobDurationSeconds(blob);
           }
-        } else {
-          blob = concatMp3Blob(parts); // Cloud TTS 本來就回傳 MP3
-          ext = 'mp3';
+          if (signal.aborted) return; // 編碼／讀秒數期間取消：此時已沒有請求可中止，必須自己檢查
+          blobs.push(blob);
+          segments.push({ start: ranges[i].start, end: ranges[i].end, seconds });
         }
 
-        const filename = makeAudioFilename(lang, ext);
-        const mb = (blob.size / 1048576).toFixed(1);
-        // 只有 PCM 路徑能精確算出長度
-        const secs = kind === 'pcm'
-          ? parts.reduce((n, c) => n + c.length, 0) / 2 / CONFIG.GEMINI_TTS_SAMPLE_RATE
-          : null;
-        const dur = secs != null ? `，長度 ${Math.floor(secs / 60)} 分 ${Math.round(secs % 60)} 秒` : '';
-
-        const result = await deliverAudioFile(blob, filename);
-        if (result === 'shared') showError(`已送出 ${filename}（${mb} MB${dur}）`);
-        else if (result === 'downloaded') showError(`已下載 ${filename}（${mb} MB${dur}）`);
+        if (signal.aborted) return;
+        state.recWriting = true; // 之後不接受取消
+        setLabel('寫入中…');
+        const item = {
+          id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          matchKey, schema: CONFIG.AUDIOLIB_SCHEMA, createdAt: Date.now(),
+          lang, mode, voiceRequested: spec.voiceRequested, style: spec.style,
+          voiceActual, model: kind === 'pcm' ? (state.ttsResolvedVoice.__geminiModel || '') : '',
+          text, title: text.trim().replace(/\s+/g, ' ').slice(0, 30), segMax: CONFIG.AUDIOLIB_SEG_MAX_CHARS,
+          segments,
+          totalSeconds: segments.reduce((n, s) => n + s.seconds, 0),
+          totalBytes: blobs.reduce((n, b) => n + b.size, 0),
+          format: useMp3 ? 'mp3' : 'wav',
+          panelTexts,
+        };
+        await audioLibPut(item, blobs);
+        if (!state.audioLibPersistAsked && navigator.storage?.persist) {
+          state.audioLibPersistAsked = true;
+          navigator.storage.persist().catch(() => {}); // file:// 實測回 false；盡量爭取，不影響功能
+        }
+        toast(`已存入音檔庫：${segments.length} 段、${formatDuration(item.totalSeconds)}、${(item.totalBytes / 1048576).toFixed(1)} MB`);
+        if (typeof renderAudioLib === 'function' && el.audioLibOverlay?.classList.contains('show')) renderAudioLib();
       } catch (e) {
-        if (isAbortError(e)) return;
-        console.warn('Record failed:', e);
-        showError(`錄製失敗：${e.message}`);
+        if (isAbortError(e) || signal.aborted) return;
+        console.warn('Save to library failed:', e);
+        const quota = e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''));
+        showError(quota ? '空間不足，未存入音檔庫' : `存檔失敗：${e.message || e}`);
       } finally {
         state.recording = false;
+        state.recWriting = false;
         state.recController = null;
-        if (btn) btn.textContent = origLabel;
+        setLabel(origLabel);
         clearNowVoice();
+      }
+    }
+
+    // 朗讀時查音檔庫；任何錯誤都當作沒存檔，照一般流程朗讀
+    async function findLibraryItemFor(text, lang, cfg, mode) {
+      try {
+        const spec = audioLibVoiceSpec(cfg, mode);
+        const key = await audioLibMatchKey({ lang, mode, ...spec, segMax: CONFIG.AUDIOLIB_SEG_MAX_CHARS, text });
+        return await audioLibFind(key);
+      } catch (e) {
+        console.warn('[音檔庫] 查詢失敗，改走一般朗讀：', e.message);
+        return null;
+      }
+    }
+
+    // 逐段播放音檔庫的 Blob；被停止回 false。Blob 遺失或解碼失敗會丟出例外，由呼叫端收尾。
+    // range = {start, end}（含頭含尾）只播其中幾段；沒給＝全篇
+    async function playLibrarySegments(item, myGen, armWatchdog, onSegment, range) {
+      const from = range ? range.start : 0;
+      const to = range ? range.end : item.segments.length - 1;
+      for (let i = from; i <= to; i++) {
+        if (myGen !== state.ttsGen) return false;
+        armWatchdog(CONFIG.TTS_TIMEOUT_MS);
+        const blob = await audioLibGetBlob(item.id, i);
+        if (myGen !== state.ttsGen) return false;
+        if (!(blob instanceof Blob) || !blob.size) throw new Error(`第 ${i + 1} 段音訊遺失`);
+        if (onSegment) onSegment(item.segments[i], i);
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        state.audioEl = audio;
+        try {
+          await playToEnd(audio, myGen, armWatchdog);
+        } finally {
+          try { audio.pause(); } catch {}
+          URL.revokeObjectURL(url);
+          if (state.audioEl === audio) state.audioEl = null;
+        }
+      }
+      return myGen === state.ttsGen;
+    }
+
+    // 面板朗讀命中音檔庫：有高亮；播放失敗不改用 API（避免默默花錢），清掉狀態並提示
+    async function speakFromLibrary(item, myGen, armWatchdog, onDone) {
+      setNowVoice(`音檔庫 · ${item.voiceActual || item.voiceRequested}`);
+      try {
+        const finished = await playLibrarySegments(item, myGen, armWatchdog,
+          (seg) => setTtsHighlight(state.ttsWhich, seg.start, seg.end));
+        if (finished) onDone();
+      } catch (e) {
+        if (myGen !== state.ttsGen) return;
+        console.warn('[音檔庫] 播放失敗：', e);
+        showError(`音檔庫播放失敗：${e.message || e}`);
+        onDone();
+      }
+    }
+
+    // 從音檔庫清單播放：不綁面板、沒有高亮；停止鈕與看門狗照常
+    async function playLibraryStandalone(item) {
+      if (state.speaking) stopSpeaking();
+      const myGen = ++state.ttsGen;
+      state.speaking = true;
+      state.speakingPanel = null;
+      state.ttsWhich = null;
+      el.stopFab.classList.add('show');
+      setNowVoice(`音檔庫 · ${item.voiceActual || item.voiceRequested}`);
+      const armWatchdog = (ms) => {
+        if (state.ttsTimeout) clearTimeout(state.ttsTimeout);
+        state.ttsTimeout = setTimeout(() => { if (myGen === state.ttsGen && state.speaking) stopSpeaking(); }, ms);
+      };
+      const finish = () => {
+        if (myGen !== state.ttsGen) return;
+        if (state.ttsTimeout) { clearTimeout(state.ttsTimeout); state.ttsTimeout = null; }
+        state.speaking = false;
+        state.audioEl = null;
+        el.stopFab.classList.remove('show');
+        clearNowVoice();
+      };
+      state.libPlayingId = item.id;
+      state.libPlayingGen = myGen;
+      updateLibPlayButtons();
+      try {
+        if (await playLibrarySegments(item, myGen, armWatchdog)) finish();
+      } catch (e) {
+        if (myGen !== state.ttsGen) return;
+        showError(`音檔庫播放失敗：${e.message || e}`);
+        finish();
+      } finally {
+        // 播完、被停止或被其他朗讀取代：只清掉自己這次的標記
+        if (state.libPlayingGen === myGen) {
+          state.libPlayingId = null;
+          updateLibPlayButtons();
+        }
+      }
+    }
+
+    // 清單上正在播放的那一列顯示 ⏹，其餘 ▶
+    function updateLibPlayButtons() {
+      if (!el.audioLibList) return;
+      el.audioLibList.querySelectorAll('button[data-action="play"]').forEach((b) => {
+        const playing = b.dataset.id === state.libPlayingId;
+        b.textContent = playing ? '⏹' : '▶';
+        b.title = playing ? '停止' : '播放';
+      });
+    }
+
+    // 下載：把各段合併成一個檔。MP3 直接串接；WAV 剝掉各段 44 bytes 檔頭（本程式寫的固定格式）再重寫一個
+    async function downloadLibraryItem(item) {
+      try {
+        const blobs = [];
+        for (let i = 0; i < item.segments.length; i++) {
+          const b = await audioLibGetBlob(item.id, i);
+          if (!(b instanceof Blob)) throw new Error(`第 ${i + 1} 段音訊遺失`);
+          blobs.push(b);
+        }
+        let blob;
+        if (item.format === 'wav') {
+          const pcm = [];
+          for (const b of blobs) pcm.push(new Uint8Array(await b.arrayBuffer()).subarray(44));
+          blob = pcmChunksToWavBlob(pcm, CONFIG.GEMINI_TTS_SAMPLE_RATE);
+        } else {
+          blob = concatMp3Blob(blobs);
+        }
+        const result = await deliverAudioFile(blob, makeAudioFilename(item.lang, item.format));
+        if (result === 'downloaded') toast(`已下載（${(blob.size / 1048576).toFixed(1)} MB）`);
+      } catch (e) {
+        showError(`下載失敗：${e.message || e}`);
+      }
+    }
+
+    const AUDIOLIB_MODE_LABELS = { gemini: 'Gemini', wavenet: 'WaveNet', chirp3: 'Chirp 3 HD' };
+
+    async function renderAudioLib() {
+      const list = el.audioLibList;
+      if (!list) return;
+      let items = [];
+      try {
+        items = await audioLibList();
+      } catch (e) {
+        list.innerHTML = `<div class="audiolib-empty">無法開啟音檔庫：${escapeHtmlText(e.message || String(e))}</div>`;
+        return;
+      }
+      if (!items.length) {
+        list.innerHTML = '<div class="audiolib-empty">音檔庫是空的。在面板上按「存檔」把朗讀存進來。</div>';
+      } else {
+        list.innerHTML = items.map(it => {
+          const date = new Date(it.createdAt).toLocaleString('zh-TW', { hour12: false });
+          const meta = [
+            LANGUAGES[it.lang]?.display || it.lang,
+            `${AUDIOLIB_MODE_LABELS[it.mode] || it.mode} · ${it.voiceActual || it.voiceRequested}`,
+            formatDuration(it.totalSeconds),
+            `${(it.totalBytes / 1048576).toFixed(1)} MB`,
+            date,
+          ].join('｜');
+          const id = escapeHtmlText(it.id);
+          return `<div class="audiolib-row" data-id="${id}">
+            <div class="audiolib-title">${escapeHtmlText(it.title)}</div>
+            <div class="audiolib-meta">${escapeHtmlText(meta)}</div>
+            <div class="audiolib-actions">
+              <button class="icon" data-action="play" data-id="${id}" title="${it.id === state.libPlayingId ? '停止' : '播放'}">${it.id === state.libPlayingId ? '⏹' : '▶'}</button>
+              <button class="icon" data-action="practice" data-id="${id}" title="逐步口譯練習">練習</button>
+              <button class="icon" data-action="download" data-id="${id}" title="下載">下載</button>
+              <button class="icon" data-action="delete" data-id="${id}" title="刪除">刪除</button>
+            </div>
+          </div>`;
+        }).join('');
+      }
+      const libBytes = items.reduce((n, it) => n + (it.totalBytes || 0), 0);
+      let usage = `音檔庫 ${items.length} 筆、${(libBytes / 1048576).toFixed(1)} MB`;
+      try {
+        const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
+        if (est) usage += `｜本機 HTML 合計已用 ${(est.usage / 1048576).toFixed(1)} MB／上限約 ${(est.quota / 1073741824).toFixed(1)} GB`;
+      } catch {}
+      if (el.audioLibUsage) el.audioLibUsage.textContent = usage;
+    }
+
+    function openAudioLib(show) {
+      if (!el.audioLibOverlay) return;
+      if (show) {
+        el.audioLibOverlay.classList.add('show');
+        el.audioLibOverlay.setAttribute('aria-hidden', 'false');
+        trapFocusIn(el.audioLibOverlay.querySelector('.modal'));
+        renderAudioLib();
+      } else {
+        releaseFocusTrap();
+        if (el.audioLibOverlay.contains(document.activeElement)) {
+          document.activeElement.blur();
+          el.btnAudioLib.focus({ preventScroll: true });
+        }
+        el.audioLibOverlay.classList.remove('show');
+        el.audioLibOverlay.setAttribute('aria-hidden', 'true');
+      }
+    }
+
+    el.btnAudioLib && el.btnAudioLib.addEventListener('click', () => openAudioLib(true));
+    el.btnCloseAudioLib && el.btnCloseAudioLib.addEventListener('click', () => openAudioLib(false));
+    el.btnAudioLibDone && el.btnAudioLibDone.addEventListener('click', () => openAudioLib(false));
+    el.audioLibOverlay && el.audioLibOverlay.addEventListener('click', (e) => {
+      if (e.target === el.audioLibOverlay) openAudioLib(false);
+    });
+    el.btnAudioLibClear && el.btnAudioLibClear.addEventListener('click', async () => {
+      if (!confirm('確定刪除音檔庫裡的所有音檔？刪除後無法復原。')) return;
+      // 進行中的存檔會在之後寫入，必須先取消；已進入寫入階段（數十毫秒）則請使用者稍後再按
+      if (state.recording) {
+        if (state.recWriting) { showError('存檔正在寫入，請稍後再按「全部刪除」'); return; }
+        if (state.recController) { try { state.recController.abort(); } catch {} }
+        toast('已取消進行中的存檔');
+      }
+      if (state.speaking) stopSpeaking();
+      try { await audioLibClear(); } catch (e) { showError(`刪除失敗：${e.message || e}`); }
+      renderAudioLib();
+    });
+    el.audioLibList && el.audioLibList.addEventListener('click', async (e) => {
+      const b = e.target.closest('button[data-action]');
+      if (!b) return;
+      let item = null;
+      try { item = (await audioLibList()).find(x => x.id === b.dataset.id) || null; } catch {}
+      if (!item) { renderAudioLib(); return; }
+      if (b.dataset.action === 'play') {
+        // 同一列再按一次＝停止
+        if (state.libPlayingId === item.id && state.speaking && state.speakingPanel === null) stopSpeaking();
+        else playLibraryStandalone(item);
+      }
+      else if (b.dataset.action === 'practice') openPractice(item);
+      else if (b.dataset.action === 'download') downloadLibraryItem(item);
+      else if (b.dataset.action === 'delete') {
+        if (!confirm(`刪除「${item.title}」？刪除後無法復原。`)) return;
+        if (state.speaking) stopSpeaking();
+        try { await audioLibDelete(item.id); } catch (err) { showError(`刪除失敗：${err.message || err}`); }
+        renderAudioLib();
+      }
+    });
+
+    // ===== 逐步口譯練習（第 2 階段）=====
+    const practice = {
+      open: false,
+      gen: 0,          // 換題、重練、調整分組、結束練習時 +1；所有非同步回呼先比對
+      playGen: 0,      // 最近一次練習播放的 ttsGen（對照播放判斷原音是否被停）
+      item: null, cfg: null, rec: null,
+      lengthKey: 'long-60', timing: 'none', recordOn: true, weakOnly: false, targetLang: '',
+      layout: [], qi: 0, phase: 'ready', stoppedMsg: '', refOpen: false,
+      recording: null, recUrl: null, timerId: null, timerStart: 0,
+      verdict: null, tags: new Set(), note: '',
+      saving: false,   // 評估寫入資料庫中：擋重複按儲存
+    };
+
+    // 練習用的播放：比照 playLibraryStandalone 設定 speaking／stopFab／看門狗，回傳結果讓流程判斷
+    function practicePlaybackSession(label) {
+      if (state.speaking) stopSpeaking();
+      const myGen = ++state.ttsGen;
+      practice.playGen = myGen;
+      state.speaking = true;
+      state.speakingPanel = null;
+      state.ttsWhich = null;
+      el.stopFab.classList.add('show');
+      setNowVoice(label);
+      const armWatchdog = (ms) => {
+        if (state.ttsTimeout) clearTimeout(state.ttsTimeout);
+        state.ttsTimeout = setTimeout(() => { if (myGen === state.ttsGen && state.speaking) stopSpeaking(); }, ms);
+      };
+      const finish = () => {
+        if (myGen !== state.ttsGen) return;
+        if (state.ttsTimeout) { clearTimeout(state.ttsTimeout); state.ttsTimeout = null; }
+        state.speaking = false;
+        state.audioEl = null;
+        el.stopFab.classList.remove('show');
+        clearNowVoice();
+      };
+      return { myGen, armWatchdog, finish };
+    }
+
+    async function playPracticeRange(item, range) {
+      const s = practicePlaybackSession(`練習 · ${item.voiceActual || item.voiceRequested}`);
+      try {
+        const ok = await playLibrarySegments(item, s.myGen, s.armWatchdog, null, range);
+        if (!ok) return 'stopped';
+        s.finish();
+        return 'finished';
+      } catch (e) {
+        if (s.myGen !== state.ttsGen) return 'stopped';
+        showError(`練習播放失敗：${e.message || e}`);
+        s.finish();
+        return 'error';
+      }
+    }
+
+    async function playPracticeUrl(url) {
+      const s = practicePlaybackSession('練習 · 我的錄音');
+      const audio = new Audio(url);
+      state.audioEl = audio;
+      try {
+        await playToEnd(audio, s.myGen, s.armWatchdog, 1);
+        if (s.myGen !== state.ttsGen) return 'stopped';
+        s.finish();
+        return 'finished';
+      } catch (e) {
+        if (s.myGen !== state.ttsGen) return 'stopped';
+        showError(`錄音播放失敗：${e.message || e}`);
+        s.finish();
+        return 'error';
+      } finally {
+        try { audio.pause(); } catch {}
+        if (state.audioEl === audio) state.audioEl = null;
+      }
+    }
+
+    // 錄音模組（比照 口譯練習.html 的設計重寫）：上一段收尾完成才開始新錄音；
+    // 每段錄音帶著開始時的 practice.gen，代次過期時收尾不建立 URL
+    const practiceRec = { idle: Promise.resolve(), stream: null, active: null };
+
+    async function practiceStartRecording(gen) {
+      await practiceRec.idle;
+      if (gen !== practice.gen || !practice.open) return null;
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        throw new Error('這個瀏覽器不支援錄音');
+      }
+      let stream = practiceRec.stream;
+      if (!stream || !stream.getAudioTracks().some(t => t.readyState === 'live')) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // 權限對話框期間已換題或結束練習：立刻關掉剛拿到的麥克風
+        if (gen !== practice.gen || !practice.open) {
+          stream.getTracks().forEach(t => t.stop());
+          return null;
+        }
+        practiceRec.stream = stream;
+      }
+      const type = 'audio/webm;codecs=opus';
+      const mr = MediaRecorder.isTypeSupported(type) ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      const rec = { mr, gen, chunks: [], startedAt: performance.now(), dead: false, errored: false, stopPromise: null };
+      mr.addEventListener('dataavailable', (e) => { if (!rec.dead && e.data && e.data.size > 0) rec.chunks.push(e.data); });
+      mr.addEventListener('error', () => { rec.errored = true; });
+      mr.start();
+      practiceRec.active = rec;
+      return rec;
+    }
+
+    // 停錄：收到 stop 事件且有資料才算成功；逾時、空資料、錯誤都算失敗。代次過期時回 {ok:false, stale:true}
+    function practiceStopRecording(rec) {
+      if (rec.stopPromise) return rec.stopPromise;
+      if (practiceRec.active === rec) practiceRec.active = null;
+      rec.stopPromise = new Promise((resolve) => {
+        const ms = performance.now() - rec.startedAt;
+        let timer = null;
+        const fail = () => {
+          if (rec.dead) return;
+          rec.dead = true;
+          rec.chunks = [];
+          clearTimeout(timer);
+          resolve({ ok: false });
+        };
+        timer = setTimeout(fail, CONFIG.PRACTICE_REC_STOP_TIMEOUT_MS);
+        rec.mr.addEventListener('stop', () => {
+          if (rec.dead) return;
+          const size = rec.chunks.reduce((n, c) => n + c.size, 0);
+          if (rec.errored || size === 0) { fail(); return; }
+          rec.dead = true;
+          clearTimeout(timer);
+          if (rec.gen !== practice.gen) { rec.chunks = []; resolve({ ok: false, stale: true }); return; }
+          const blob = new Blob(rec.chunks, { type: rec.mr.mimeType || 'audio/webm' });
+          resolve({ ok: true, url: URL.createObjectURL(blob), ms });
+        });
+        try {
+          if (rec.mr.state === 'inactive') fail();
+          else rec.mr.stop();
+        } catch {
+          fail();
+        }
+      });
+      practiceRec.idle = practiceRec.idle.then(() => rec.stopPromise).catch(() => {});
+      return rec.stopPromise;
+    }
+
+    // 結束練習：等最後一段收尾完成，再關閉麥克風
+    function practiceReleaseRecorder() {
+      const stream = practiceRec.stream;
+      const pending = practiceRec.active ? practiceStopRecording(practiceRec.active) : null;
+      practiceRec.stream = null;
+      practiceRec.idle = practiceRec.idle
+        .then(() => pending)
+        .catch(() => {})
+        .then(() => { if (stream) stream.getTracks().forEach(t => t.stop()); });
+      return practiceRec.idle;
+    }
+
+    const PRACTICE_VERDICT_LABELS = { ok: '可交付', fix: '需修', redo: '重練' };
+    const PRACTICE_TAGS = [['omit', '漏訊'], ['meaning', '意義錯誤'], ['number', '數字'], ['name', '專名'], ['logic', '邏輯關係'], ['delivery', '表達']];
+    const PRACTICE_TAG_LABELS = Object.fromEntries(PRACTICE_TAGS);
+
+    function practiceTargetSec(key) {
+      return key === 'short' ? CONFIG.PRACTICE_SHORT_SEC : (parseInt(String(key).split('-')[1], 10) || CONFIG.PRACTICE_LONG_DEFAULT);
+    }
+
+    function practiceLoadLayout() {
+      const item = practice.item;
+      const saved = practice.rec.layouts && practice.rec.layouts[practice.lengthKey];
+      practice.layout = practiceLayoutValid(saved, item.segments.length)
+        ? saved.map(r => r.slice())
+        : buildPracticeLayout(item, practiceSegSeconds(item, practice.cfg), practiceTargetSec(practice.lengthKey));
+    }
+
+    async function practiceSaveRecord() {
+      try { await practicePut(practice.rec); }
+      catch (e) { showError(`紀錄沒有存到：${e.message || e}`); }
+    }
+
+    async function practiceSaveLayout() {
+      practice.rec.layouts = practice.rec.layouts || {};
+      practice.rec.layouts[practice.lengthKey] = practice.layout.map(r => r.slice());
+      await practiceSaveRecord();
+    }
+
+    function practiceQuestionSeconds(range) {
+      const secs = practiceSegSeconds(practice.item, practice.cfg);
+      let t = 0;
+      for (let s = range[0]; s <= range[1]; s++) t += secs[s];
+      return t;
+    }
+
+    function practiceClearTimer() {
+      if (practice.timerId) { clearInterval(practice.timerId); practice.timerId = null; }
+    }
+
+    // 換題、重練、調整分組、結束練習前呼叫：作廢這一題所有非同步工作、停聲音、停錄音、釋放錄音網址
+    function practiceResetQuestion() {
+      practice.gen++;
+      stopSpeaking();
+      practiceClearTimer();
+      if (practice.recording) {
+        const rec = practice.recording;
+        practice.recording = null;
+        practiceStopRecording(rec); // 代次已過期：收尾時不會建立網址
+      }
+      if (practice.recUrl) { URL.revokeObjectURL(practice.recUrl); practice.recUrl = null; }
+      practice.stoppedMsg = '';
+      practice.refOpen = false;
+      practice.verdict = null;
+      practice.tags = new Set();
+      practice.note = '';
+      practice.phase = 'ready';
+    }
+
+    // 下一題／上一題；只練弱點時只找弱點題，往下找不到會從頭繞回（可能回到本題）。找不到回 -1
+    function practiceNextIndex(from, dir) {
+      const n = practice.layout.length;
+      const ok = (i) => !practice.weakOnly || practiceIsWeak(practice.rec, practice.targetLang, practice.layout[i]);
+      if (dir < 0) {
+        for (let i = from - 1; i >= 0; i--) if (ok(i)) return i;
+        return -1;
+      }
+      for (let i = from + 1; i < n; i++) if (ok(i)) return i;
+      if (practice.weakOnly) for (let i = 0; i <= from; i++) if (ok(i)) return i;
+      return -1;
+    }
+
+    function practiceFirstIndex() {
+      if (!practice.weakOnly) return 0;
+      return practice.layout.findIndex(r => practiceIsWeak(practice.rec, practice.targetLang, r));
+    }
+
+    function practiceGoTo(i) {
+      if (i < 0 || i >= practice.layout.length) return;
+      practiceResetQuestion();
+      practice.qi = i;
+      practiceRender();
+    }
+
+    async function openPractice(item) {
+      if (state.recording) { showError('存檔進行中，請等存檔完成再開始練習'); return; }
+      const cfg = LANGUAGES[item.lang]?.tts;
+      if (!cfg || !item.segments?.length) { showError('這筆音檔不能練習'); return; }
+      openAudioLib(false);
+      stopSpeaking();
+      practice.gen++;
+      practice.open = true;
+      practice.item = item;
+      practice.cfg = cfg;
+      practice.rec = { itemId: item.id, updatedAt: 0, layouts: {}, segStats: {} };
+      const gen = practice.gen;
+      try { practice.rec = await practiceGet(item.id); }
+      catch (e) {
+        // 用空白紀錄繼續的話，之後一儲存就會蓋掉既有的分組與紀錄：不開練習
+        if (gen === practice.gen) practice.open = false;
+        showError(`讀不到練習紀錄，請稍後再試：${e.message || e}`);
+        return;
+      }
+      if (!practice.open || gen !== practice.gen) return;
+      const others = Object.keys(LANGUAGES).filter(l => l !== item.lang);
+      el.practiceTarget.innerHTML = others.map(l => `<option value="${l}">${escapeHtmlText(LANGUAGES[l].display || l)}</option>`).join('');
+      practice.targetLang = others.find(l => item.panelTexts && item.panelTexts[l]) || others[0];
+      el.practiceTarget.value = practice.targetLang;
+      practice.lengthKey = el.practiceLength.value;
+      practice.timing = el.practiceTiming.value;
+      practice.recordOn = el.practiceRecord.checked;
+      practice.weakOnly = el.practiceWeak.checked;
+      practiceLoadLayout();
+      practiceResetQuestion();
+      const first = practiceFirstIndex();
+      practice.qi = first >= 0 ? first : 0;
+      if (practice.weakOnly && first < 0) toast('這筆音檔目前沒有弱點題');
+      el.practiceOverlay.classList.add('show');
+      el.practiceOverlay.setAttribute('aria-hidden', 'false');
+      trapFocusIn(el.practiceOverlay.querySelector('.modal'));
+      // 關閉音檔庫時焦點會回到主畫面「音檔」鈕；不移進浮層的話，空白鍵／Enter 會點到那顆鈕
+      el.practiceOverlay.querySelector('.modal').focus({ preventScroll: true });
+      practiceRender();
+    }
+
+    async function closePractice() {
+      if (!practice.open) return;
+      practiceResetQuestion();
+      practice.open = false;
+      practice.gen++;
+      releaseFocusTrap();
+      if (el.practiceOverlay.contains(document.activeElement)) document.activeElement.blur();
+      el.practiceOverlay.classList.remove('show');
+      el.practiceOverlay.setAttribute('aria-hidden', 'true');
+      await practiceReleaseRecorder();
+    }
+
+    function practiceRender() {
+      if (!practice.open) return;
+      const item = practice.item;
+      el.practiceTitle.textContent = `${LANGUAGES[item.lang]?.display || item.lang} → ${LANGUAGES[practice.targetLang]?.display || practice.targetLang}｜${item.title}`;
+      practiceRenderList();
+      practiceRenderCard();
+    }
+
+    function practiceRenderList() {
+      el.practiceList.innerHTML = practice.layout.map((r, i) => {
+        const agg = practiceAggregate(practice.rec, practice.targetLang, r);
+        const weak = practiceIsWeak(practice.rec, practice.targetLang, r);
+        const cls = ['practice-q'];
+        if (i === practice.qi) cls.push('current');
+        if (practice.weakOnly && !weak) cls.push('dim');
+        const status = agg.verdict ? PRACTICE_VERDICT_LABELS[agg.verdict] : '未練';
+        const tags = agg.tags.length ? '｜' + agg.tags.map(t => PRACTICE_TAG_LABELS[t]).join('、') : '';
+        const lessDis = r[0] === r[1] ? ' disabled' : '';
+        const moreDis = i === practice.layout.length - 1 ? ' disabled' : '';
+        return `<div class="${cls.join(' ')}" data-qi="${i}">
+          <div>${i + 1}. ${formatClock(practiceQuestionSeconds(r))}｜${status}${agg.attempts ? `｜練 ${agg.attempts} 次` : ''}
+            <div class="practice-q-meta">段 ${r[0] + 1}–${r[1] + 1}${escapeHtmlText(tags)}</div></div>
+          <div class="practice-q-adj">
+            <button class="icon" data-adj="less" data-qi="${i}" title="少一段（最後一段移到下一題）"${lessDis}>◀</button>
+            <button class="icon" data-adj="more" data-qi="${i}" title="多一段（併入下一題的第一段）"${moreDis}>▶</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function practiceAttr(s) {
+      return escapeHtmlText(s).replace(/"/g, '&quot;');
+    }
+
+    function practiceRenderCard() {
+      const r = practice.layout[practice.qi];
+      if (!r) { el.practiceCard.innerHTML = '<div class="hint">沒有題目</div>'; return; }
+      const agg = practiceAggregate(practice.rec, practice.targetLang, r);
+      const head = `<h3>第 ${practice.qi + 1} 題／共 ${practice.layout.length} 題 · 約 ${formatClock(practiceQuestionSeconds(r))}</h3>`;
+      const last = agg.verdict
+        ? `<div class="hint">上次：${PRACTICE_VERDICT_LABELS[agg.verdict]}${agg.tags.length ? '｜' + agg.tags.map(t => PRACTICE_TAG_LABELS[t]).join('、') : ''}${agg.attempts ? `｜已練 ${agg.attempts} 次` : ''}${agg.note ? '｜' + escapeHtmlText(agg.note) : ''}</div>`
+        : '';
+      let body = '';
+      if (practice.phase === 'ready') {
+        body = `${practice.stoppedMsg ? `<div class="hint">${escapeHtmlText(practice.stoppedMsg)}</div>` : ''}
+          <div class="hint">原文已遮住。按播放後專心聽，播完會自動進入口譯${practice.recordOn ? '並開始錄音' : ''}。</div>
+          <div class="practice-row"><button class="icon primary" data-pa="play">▶ 播放（空白鍵）</button></div>`;
+      } else if (practice.phase === 'listening') {
+        body = `<div>聆聽中…（原文已遮住）</div>
+          <div class="practice-row"><button class="icon" data-pa="replay">重聽（R）</button><button class="icon" data-pa="stop">停止</button></div>`;
+      } else if (practice.phase === 'interpreting') {
+        const recLabel = practice.recording ? '　● 錄音中' : (practice.recordOn ? '　（準備麥克風…）' : '');
+        body = `<div>口譯中${recLabel}</div>
+          <div class="practice-timer" id="practiceTimer">${formatClock((performance.now() - practice.timerStart) / 1000)}</div>
+          <div class="practice-row"><button class="icon primary" data-pa="done">完成（空白鍵）</button></div>`;
+      } else {
+        const item = practice.item;
+        const src = item.text.slice(item.segments[r[0]].start, item.segments[r[1]].end);
+        const ref = item.panelTexts && item.panelTexts[practice.targetLang];
+        const mineDis = practice.recUrl ? '' : ' disabled';
+        body = `<div class="hint">本題原文</div>
+          <div class="practice-src">${escapeHtmlText(src)}</div>
+          <details class="practice-ref"${practice.refOpen ? ' open' : ''}><summary>篇章參考（${escapeHtmlText(LANGUAGES[practice.targetLang]?.display || practice.targetLang)}）</summary>
+            <div class="hint">存檔時另一面板的全文，只供篇章參考；可能與音訊不完全對應，不能逐句對照。</div>
+            <div class="practice-src">${ref ? escapeHtmlText(ref) : '沒有參考譯文'}</div>
+          </details>
+          <div class="practice-row">
+            <button class="icon" data-pa="play-src">原音（R）</button>
+            <button class="icon" data-pa="play-mine"${mineDis}>我的錄音</button>
+            <button class="icon" data-pa="play-compare"${mineDis}>對照（空白鍵）</button>
+          </div>
+          <div class="practice-row">${Object.entries(PRACTICE_VERDICT_LABELS).map(([v, label], i) =>
+            `<button class="icon" data-verdict="${v}" aria-pressed="${practice.verdict === v}">${i + 1} ${label}</button>`).join('')}</div>
+          <div class="practice-row">${PRACTICE_TAGS.map(([t, label]) =>
+            `<button class="icon" data-tag="${t}" aria-pressed="${practice.tags.has(t)}">${label}</button>`).join('')}</div>
+          <input class="in practice-note" id="practiceNote" placeholder="一句備註（可空白）" value="${practiceAttr(practice.note)}">
+          <div class="practice-row">
+            <button class="icon primary" data-pa="save-next">儲存並下一題（Enter）</button>
+            <button class="icon" data-pa="save-retry">重練本題</button>
+            <button class="icon" data-pa="skip">略過</button>
+          </div>`;
+      }
+      el.practiceCard.innerHTML = head + last + body;
+    }
+
+    async function practiceAdjust(qi, dir) {
+      if (practice.saving) return; // 評估寫入中：分組寫入會用舊紀錄蓋掉剛存的評估
+      const next = dir === 'less' ? layoutShiftLess(practice.layout, qi) : layoutShiftMore(practice.layout, qi);
+      if (next === practice.layout) return;
+      practiceResetQuestion(); // 正在播放或錄音的題目範圍可能改變
+      practice.layout = next;
+      if (practice.qi >= next.length) practice.qi = next.length - 1;
+      practiceRender();
+      await practiceSaveLayout();
+    }
+
+    el.practiceList && el.practiceList.addEventListener('click', (e) => {
+      const adj = e.target.closest('button[data-adj]');
+      if (adj) {
+        e.stopPropagation();
+        if (!adj.disabled) practiceAdjust(Number(adj.dataset.qi), adj.dataset.adj);
+        return;
+      }
+      const row = e.target.closest('.practice-q');
+      if (row) practiceGoTo(Number(row.dataset.qi));
+    });
+    el.btnClosePractice && el.btnClosePractice.addEventListener('click', () => closePractice());
+    el.practiceTarget && el.practiceTarget.addEventListener('change', (e) => {
+      practiceResetQuestion(); // 這一題是照原本的譯入語口譯的，換語言就作廢重來，避免記到別的語言
+      practice.targetLang = e.target.value;
+      practiceRender();
+    });
+    el.practiceLength && el.practiceLength.addEventListener('change', (e) => {
+      practiceResetQuestion();
+      practice.lengthKey = e.target.value;
+      practiceLoadLayout();
+      const first = practiceFirstIndex();
+      practice.qi = first >= 0 ? first : 0;
+      practiceRender();
+    });
+    el.practiceTiming && el.practiceTiming.addEventListener('change', (e) => { practice.timing = e.target.value; });
+    el.practiceRecord && el.practiceRecord.addEventListener('change', (e) => { practice.recordOn = e.target.checked; });
+    el.practiceWeak && el.practiceWeak.addEventListener('change', (e) => {
+      practice.weakOnly = e.target.checked;
+      if (practice.weakOnly && !practiceIsWeak(practice.rec, practice.targetLang, practice.layout[practice.qi])) {
+        const first = practiceFirstIndex();
+        if (first >= 0) { practiceGoTo(first); return; }
+        toast('這筆音檔目前沒有弱點題');
+      }
+      practiceRender();
+    });
+    el.btnPracticeReset && el.btnPracticeReset.addEventListener('click', async () => {
+      if (practice.saving) return; // 同 practiceAdjust
+      practiceResetQuestion();
+      practice.layout = buildPracticeLayout(practice.item, practiceSegSeconds(practice.item, practice.cfg), practiceTargetSec(practice.lengthKey));
+      practice.qi = 0;
+      practiceRender();
+      await practiceSaveLayout();
+    });
+
+    async function practicePlay() {
+      if (practice.phase !== 'ready' && practice.phase !== 'listening') return;
+      const gen = practice.gen;
+      practice.phase = 'listening';
+      practice.stoppedMsg = '';
+      practiceRenderCard();
+      const r = practice.layout[practice.qi];
+      const result = await playPracticeRange(practice.item, { start: r[0], end: r[1] });
+      if (gen !== practice.gen) return;
+      if (result !== 'finished') {
+        // 停止鈕、看門狗、換題：回到準備，不開麥克風
+        practice.phase = 'ready';
+        practice.stoppedMsg = result === 'stopped' ? '已停止' : '播放失敗，可以換題或再試一次';
+        practiceRenderCard();
+        return;
+      }
+      practiceBeginInterpreting(gen);
+    }
+
+    function practiceReplay() {
+      if (practice.phase !== 'listening') return;
+      practice.gen++; // 讓上一輪播放的結果作廢
+      practicePlay();
+    }
+
+    // 聆聽中停止（右下角停止鈕被浮層蓋住）：停掉聲音後 practicePlay 收到 'stopped'，回到準備、顯示「已停止」、不開麥克風
+    function practiceStopListening() {
+      if (practice.phase !== 'listening') return;
+      stopSpeaking();
+    }
+
+    async function practiceBeginInterpreting(gen) {
+      practice.phase = 'interpreting';
+      practice.timerStart = performance.now();
+      practiceStartTimer(gen);
+      practiceRenderCard();
+      if (!practice.recordOn) return;
+      try {
+        const rec = await practiceStartRecording(gen);
+        if (!rec) return;
+        if (gen !== practice.gen || practice.phase !== 'interpreting') {
+          // 麥克風準備期間已按完成：這段錄音不要了
+          practiceStopRecording(rec).then(res => { if (res.ok) URL.revokeObjectURL(res.url); });
+          return;
+        }
+        practice.recording = rec;
+        practiceRenderCard();
+      } catch (e) {
+        if (gen !== practice.gen) return;
+        practice.recordOn = false;
+        el.practiceRecord.checked = false;
+        showError(`麥克風無法使用，本次練習不錄音（${e.message || e.name}）`);
+        practiceRenderCard();
+      }
+    }
+
+    // 計時往上數；設定 ×1.0／×1.5 時到時間只變色，不自動停止
+    function practiceStartTimer(gen) {
+      practiceClearTimer();
+      const factor = practice.timing === 'none' ? 0 : parseFloat(practice.timing);
+      const limit = factor ? practiceQuestionSeconds(practice.layout[practice.qi]) * factor : 0;
+      practice.timerId = setInterval(() => {
+        if (gen !== practice.gen || practice.phase !== 'interpreting') { practiceClearTimer(); return; }
+        const t = (performance.now() - practice.timerStart) / 1000;
+        const box = document.getElementById('practiceTimer');
+        if (!box) return;
+        box.textContent = formatClock(t) + (limit ? ` ／ ${formatClock(limit)}` : '');
+        box.classList.toggle('over', !!limit && t >= limit);
+      }, 250);
+    }
+
+    async function practiceDone() {
+      if (practice.phase !== 'interpreting') return;
+      const gen = practice.gen;
+      practiceClearTimer();
+      practice.phase = 'review';
+      const rec = practice.recording;
+      practice.recording = null;
+      practiceRenderCard();
+      if (!rec) return;
+      const res = await practiceStopRecording(rec);
+      if (gen !== practice.gen) { if (res.ok) URL.revokeObjectURL(res.url); return; }
+      if (!res.ok) { showError('這次沒有錄到'); return; }
+      practice.recUrl = res.url;
+      practiceRenderCard();
+    }
+
+    async function practicePlaySrc() {
+      if (practice.phase !== 'review') return;
+      const r = practice.layout[practice.qi];
+      await playPracticeRange(practice.item, { start: r[0], end: r[1] });
+    }
+
+    async function practicePlayMine() {
+      if (practice.phase !== 'review' || !practice.recUrl) return;
+      await playPracticeUrl(practice.recUrl);
+    }
+
+    // 對照：原音自然播完、而且練習代次與 ttsGen 都沒變，才接著播自己的錄音
+    async function practicePlayCompare() {
+      if (practice.phase !== 'review' || !practice.recUrl) return;
+      const gen = practice.gen;
+      const r = practice.layout[practice.qi];
+      const result = await playPracticeRange(practice.item, { start: r[0], end: r[1] });
+      if (result !== 'finished' || gen !== practice.gen || practice.playGen !== state.ttsGen || !practice.recUrl) return;
+      await playPracticeUrl(practice.recUrl);
+    }
+
+    async function practiceSave(how) {
+      if (practice.phase !== 'review' || practice.saving) return;
+      if (!practice.verdict) { showError('請先選快速結論：可交付／需修／重練'); return; }
+      const gen = practice.gen;
+      const r = practice.layout[practice.qi];
+      const next = practiceApplyAssessment(practice.rec, practice.targetLang, r, practice.verdict, [...practice.tags], practice.note.trim(), Date.now());
+      // 寫入成功才更新紀錄並換題；失敗時留在檢視，結論、標籤、備註與錄音都保留，可以再按一次
+      practice.saving = true;
+      try { await practicePut(next); }
+      catch (e) { showError(`紀錄沒有存到，可以再按一次儲存：${e.message || e}`); return; }
+      finally { practice.saving = false; }
+      if (!practice.open || practice.rec.itemId !== next.itemId) return;
+      practice.rec = next;
+      if (gen !== practice.gen) { practiceRenderList(); return; } // 寫入期間已換題
+      const qi = practice.qi;
+      if (how === 'retry') {
+        practiceGoTo(qi);
+      } else {
+        const j = practiceNextIndex(qi, +1);
+        if (j < 0) {
+          practiceResetQuestion();
+          practiceRender();
+          toast(practice.weakOnly ? '沒有弱點題了' : '已經是最後一題');
+        } else {
+          practiceGoTo(j);
+        }
+      }
+    }
+
+    function practiceSkip() {
+      const j = practiceNextIndex(practice.qi, +1);
+      if (j < 0) { toast(practice.weakOnly ? '沒有其他弱點題' : '已經是最後一題'); return; }
+      practiceGoTo(j);
+    }
+
+    el.practiceCard && el.practiceCard.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      if (b.dataset.verdict) { practice.verdict = b.dataset.verdict; practiceRenderCard(); return; }
+      if (b.dataset.tag) {
+        const t = b.dataset.tag;
+        if (practice.tags.has(t)) practice.tags.delete(t); else practice.tags.add(t);
+        practiceRenderCard();
+        return;
+      }
+      const a = b.dataset.pa;
+      if (a === 'play') practicePlay();
+      else if (a === 'replay') practiceReplay();
+      else if (a === 'stop') practiceStopListening();
+      else if (a === 'done') practiceDone();
+      else if (a === 'play-src') practicePlaySrc();
+      else if (a === 'play-mine') practicePlayMine();
+      else if (a === 'play-compare') practicePlayCompare();
+      else if (a === 'save-next') practiceSave('next');
+      else if (a === 'save-retry') practiceSave('retry');
+      else if (a === 'skip') practiceSkip();
+    });
+    el.practiceCard && el.practiceCard.addEventListener('input', (e) => {
+      if (e.target.id === 'practiceNote') practice.note = e.target.value;
+    });
+    // 篇章參考的展開狀態跨重繪保留
+    el.practiceCard && el.practiceCard.addEventListener('toggle', (e) => {
+      if (e.target.matches && e.target.matches('details.practice-ref')) practice.refOpen = e.target.open;
+    }, true);
+
+    // 練習浮層開啟時的快捷鍵（由全域 keydown 轉交）。焦點在輸入框、選單、按鈕、勾選框時交給瀏覽器原本行為
+    function practiceHandleKey(e) {
+      if (e.key === 'Tab') {
+        // 焦點在浮層本身或浮層外（例如按鈕重繪後落到 body）時拉回浮層內；首尾循環交給 trapFocusIn
+        const modal = el.practiceOverlay.querySelector('.modal');
+        const a = document.activeElement;
+        if (e.defaultPrevented || (a && a !== modal && modal.contains(a))) return;
+        const f = modal.querySelectorAll('input:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        if (!f.length) return;
+        e.preventDefault();
+        (e.shiftKey ? f[f.length - 1] : f[0]).focus();
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); closePractice(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); return; } // 練習中不觸發主畫面翻譯
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' || t.isContentEditable)) return;
+      const ph = practice.phase;
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (ph === 'ready') practicePlay();
+        else if (ph === 'interpreting') practiceDone();
+        else if (ph === 'review') practicePlayCompare();
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        if (ph === 'listening') practiceReplay();
+        else if (ph === 'review') practicePlaySrc();
+        return; // 口譯狀態無作用
+      }
+      if (ph === 'review' && ['1', '2', '3'].includes(e.key)) {
+        practice.verdict = ['ok', 'fix', 'redo'][Number(e.key) - 1];
+        practiceRenderCard();
+        return;
+      }
+      if (ph === 'review' && e.key === 'Enter') { e.preventDefault(); practiceSave('next'); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const j = practiceNextIndex(practice.qi, e.key === 'ArrowLeft' ? -1 : 1);
+        if (j >= 0) practiceGoTo(j);
       }
     }
 
@@ -4764,7 +6489,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         clearOutputs();
         return;
       }
-      state.debounce = setTimeout(() => { translateAll().catch(() => {}); }, CONFIG.DEBOUNCE_MS);
+      // 共用額度今天用完或每分鐘上限暫停中：打字不自動送（手動按翻譯照樣送，SPEC §2.4-6）
+      state.debounce = setTimeout(() => { if (sharedAutoBlocked()) return; translateAll().catch(() => {}); }, CONFIG.DEBOUNCE_MS);
     });
 
     el.btnTranslate.addEventListener('click', () => translateAll().catch(() => {}));
@@ -4870,15 +6596,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
         let lastText = '';
         for (const model of modelChain(state.model)) {
-          const res = await fetch(`${CONFIG.API_BASE}/chat/completions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${state.apiKey}`,
-            },
-            body: JSON.stringify(makeBody(model)),
-            signal: controller.signal,
-          });
+          const res = await openaiFetch('reverse', makeBody(model), controller.signal);
 
           if (!res.ok) {
             lastText = await safeReadText(res);
@@ -4886,7 +6604,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
             throw new Error(lastText || `HTTP ${res.status}`);
           }
 
-          if (model !== state.lastWorkingModel) {
+          if (!usingShared() && model !== state.lastWorkingModel) {
             state.lastWorkingModel = model;
             persistConfig(STORAGE_KEYS.LAST_MODEL, model);
           }
@@ -4907,6 +6625,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
     // --- Keyboard shortcuts ---
     window.addEventListener('keydown', (e) => {
+      // 練習浮層開啟時全部交給練習處理（不執行原本的 Esc 中止與 Ctrl／Cmd+Enter 翻譯）
+      if (practice.open) { practiceHandleKey(e); return; }
       if (e.key === 'Escape') {
         if (el.selectionTooltip && el.selectionTooltip.classList.contains('show')) {
           hideSelectionTooltip();
@@ -4914,6 +6634,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         }
         if (el.preEditMenu && el.preEditMenu.classList.contains('show')) {
           setPreEditMenu(false);
+          return;
+        }
+        if (el.audioLibOverlay && el.audioLibOverlay.classList.contains('show')) {
+          openAudioLib(false);
           return;
         }
         if (el.settingsOverlay.classList.contains('show')) {
@@ -4968,6 +6692,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
 
     function modelChain(primary) {
+      // 共用額度：只試後台核價過的模型（/v1/session 回傳；還沒取得前用預設 terra → luna）
+      if (usingShared()) return (sharedState.session?.models?.length ? sharedState.session.models : SHARED_DEFAULT_MODELS).slice();
       const out = [];
       const add = (m) => { if (m && !out.includes(m)) out.push(m); };
       if (state.lastWorkingModel && state.lastWorkingModel !== primary) {
@@ -5060,15 +6786,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
       let lastText = '';
       for (const model of modelChain(state.model)) {
-        const res = await fetch(`${CONFIG.API_BASE}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${state.apiKey}`,
-          },
-          body: JSON.stringify(makeBody(model)),
-          signal,
-        });
+        const res = await openaiFetch('preedit', makeBody(model), signal);
 
         if (!res.ok) {
           lastText = await safeReadText(res);
@@ -5076,7 +6794,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           throw new Error(lastText || `HTTP ${res.status}`);
         }
 
-        if (model !== state.lastWorkingModel) {
+        if (!usingShared() && model !== state.lastWorkingModel) {
           state.lastWorkingModel = model;
           persistConfig(STORAGE_KEYS.LAST_MODEL, model);
         }
@@ -5084,8 +6802,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const json = await res.json();
         const choice = json?.choices?.[0];
         const result = cleanPreEditResult(choice?.message?.content || '');
+        // 截斷的清理結果不能拿來取代原文（Codex 實作審 R1 #5）
+        if (choice?.finish_reason === 'length') throw new Error('清理結果被截斷，原文沒有改動。請把原文分段後再清理。');
         if (!result) throw new Error('Pre-edit returned empty text');
-        if (choice?.finish_reason === 'length') showTruncationWarning('清理結果');
         return result;
       }
       throw new Error(lastText || 'All models failed');
@@ -5334,6 +7053,17 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
 
     async function streamOcrImage(img, index, total, signal, onText) {
       let detail = 'original';
+      // 共用額度：只用後台有官方公式的 detail；後台說不能讀圖就不送請求（SPEC §2.2）
+      if (usingShared()) {
+        const s = await getSharedSession(signal);
+        const details = s.ocr?.details || [];
+        if (!details.length) {
+          const e = new Error('共用額度目前無法讀圖，可以在設定貼上自己的 OpenAI 金鑰。');
+          e.userMsg = e.message;
+          throw e;
+        }
+        if (!details.includes('original')) detail = 'high';
+      }
       let lastText = '';
       let lastStatus = 0;
       for (const model of modelChain(state.model)) {
@@ -5354,15 +7084,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
               },
             ],
           };
-          const res = await fetch(`${CONFIG.API_BASE}/chat/completions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${state.apiKey}`,
-            },
-            body: JSON.stringify(body),
-            signal,
-          });
+          const res = await openaiFetch('ocr', body, signal);
 
           if (!res.ok || !res.body) {
             lastStatus = res.status;
@@ -5374,7 +7096,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
             break;
           }
 
-          if (model !== state.lastWorkingModel) {
+          if (!usingShared() && model !== state.lastWorkingModel) {
             state.lastWorkingModel = model;
             persistConfig(STORAGE_KEYS.LAST_MODEL, model);
           }
@@ -5384,6 +7106,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
           let buf = '';
           let full = '';
           let finish = '';
+          let sawDone = false;
           for (;;) {
             const { value, done } = await reader.read();
             if (done) break;
@@ -5394,7 +7117,8 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
               buf = buf.slice(nl + 1);
               if (!line.startsWith('data:')) continue;
               const data = line.slice(5).trim();
-              if (!data || data === '[DONE]') continue;
+              if (data === '[DONE]') { sawDone = true; continue; }
+              if (!data) continue;
               let json;
               try { json = JSON.parse(data); } catch { continue; }
               if (json.error) throw new Error(JSON.stringify(json));
@@ -5407,7 +7131,8 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
               if (choice && choice.finish_reason) finish = choice.finish_reason;
             }
           }
-          return { text: full, truncated: finish === 'length' };
+          // 沒收到 [DONE] 或整段沒有 finish_reason＝連線中斷，不能當成「沒有截斷」（SPEC §2.2、PLAN T11）
+          return { text: full, truncated: finish === 'length', interrupted: !sawDone || !finish };
         }
         if (!isInvalidModelError(lastStatus, lastText)) break;
       }
@@ -5459,6 +7184,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
       let ok = 0;
       let empty = 0;
       let truncated = false;
+      let interrupted = false;
       let aborted = false;
       let failed = null;
       try {
@@ -5473,6 +7199,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
             (full) => show(lead + acc + joiner + ocrDisplayText(full)));
           const text = cleanOcrText(r.text);
           if (r.truncated) truncated = true;
+          if (r.interrupted) interrupted = true;
           if (text) { acc += joiner + text; ok++; } else { empty++; }
           show(lead + acc);
         }
@@ -5509,11 +7236,13 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
           syncMirrorText();
         });
         if (truncated) showTruncationWarning('圖片文字');
+        else if (interrupted) showError('讀取圖片時連線中斷，文字可能不完整，請檢查。');
         if (empty && ok) toast(`有 ${empty} 張圖片沒有讀到文字`);
       } else if (!failed && !aborted && empty) {
         showError(files.length > 1 ? '這些圖片裡沒有讀到文字。' : '這張圖片裡沒有讀到文字。');
       }
-      if (changed && !aborted && !failed && state.auto) translateAll().catch(() => {});
+      // 截斷或中斷的讀圖結果不自動翻譯；共用額度暫停中也不自動送
+      if (changed && !aborted && !failed && !truncated && !interrupted && state.auto && !sharedAutoBlocked()) translateAll().catch(() => {});
     }
 
     async function pasteOcrFromClipboard() {
@@ -5817,18 +7546,10 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
       let res = null;
       let lastText = '';
       for (const model of modelChain(state.model)) {
-        res = await fetch(`${CONFIG.API_BASE}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${state.apiKey}`,
-          },
-          body: JSON.stringify(makeBody(model)),
-          signal: controller.signal,
-        });
+        res = await openaiFetch('translate', makeBody(model), controller.signal);
 
         if (res.ok && res.body) {
-          if (model !== state.lastWorkingModel) {
+          if (!usingShared() && model !== state.lastWorkingModel) {
             state.lastWorkingModel = model;
             persistConfig(STORAGE_KEYS.LAST_MODEL, model);
           }
@@ -5870,6 +7591,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
 
       let doneFlag = false;
       let truncated = false;
+      let sawFinish = false;
 
       while (true) {
         const { value, done } = await reader.read();
@@ -5898,6 +7620,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
           try {
             const json = JSON.parse(data);
             const choice = json?.choices?.[0];
+            if (choice?.finish_reason) sawFinish = true;
             if (choice?.finish_reason === 'length') truncated = true;
             const delta = choice?.delta?.content || '';
             if (delta) {
@@ -5918,8 +7641,18 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
         rafId = 0;
       }
       flush();
+      // 截斷或連線中斷（沒收到 [DONE] 或整段沒有 finish_reason）：譯文後面加註記、不做自動潤稿（SPEC §2.4-5、PLAN T11）
+      const interrupted = !doneFlag || !sawFinish;
+      if (truncated || interrupted) {
+        if (state.activeJobId === jobId && !controller.signal.aborted) {
+          outEl.appendChild(document.createTextNode(truncated ? '\n（譯文未完成：超過長度上限）' : '\n（連線中斷，譯文可能不完整）'));
+          updateOutputCount(which);
+          if (truncated) showError(`譯文 ${which} 未完成：超過長度上限，請把原文分段。`);
+          else showError(`譯文 ${which} 連線中斷，譯文可能不完整。`);
+        }
+        return;
+      }
       updateOutputCount(which);
-      if (truncated) showTruncationWarning(`譯文 ${which}`);
 
       if (!state.autoRefine) return;
       if (state.activeJobId !== jobId) return;
@@ -5966,23 +7699,16 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
       try {
         let lastText = '';
         for (const model of modelChain(state.model)) {
-          const res = await fetch(`${CONFIG.API_BASE}/chat/completions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${state.apiKey}`,
-            },
-            body: JSON.stringify(makeBody(model)),
-            signal,
-          });
+          const res = await openaiFetch('refine', makeBody(model), signal);
 
           if (!res.ok) {
             lastText = await safeReadText(res);
             if (isInvalidModelError(res.status, lastText)) continue;
+            if (mode === 'manual') showError('潤稿失敗：' + formatApiError(lastText)); // 不要無聲返回原稿（R1 #9）
             return base;
           }
 
-          if (model !== state.lastWorkingModel) {
+          if (!usingShared() && model !== state.lastWorkingModel) {
             state.lastWorkingModel = model;
             persistConfig(STORAGE_KEYS.LAST_MODEL, model);
           }
@@ -5990,7 +7716,10 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
           const json = await res.json();
           const choice = json?.choices?.[0];
           const refined = (choice?.message?.content || '').trim();
-          if (choice?.finish_reason === 'length') showTruncationWarning('潤稿結果');
+          if (choice?.finish_reason === 'length') {
+            showTruncationWarning('潤稿結果');
+            return base; // 截斷的潤稿不取代原稿
+          }
           return refined || base;
         }
         return base;
@@ -6842,30 +8571,22 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
       let lastText = '';
       let lastStatus = 0;
       for (const model of modelChain(state.model)){
-        const res = await fetch(`${CONFIG.API_BASE}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${state.apiKey}`,
-          },
-          body: JSON.stringify(withSampling({
-            model,
-            max_completion_tokens: maxCompletionTokens,
-            response_format: { type: 'json_object' },
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userText },
-            ],
-          }, 0.2)),
-          signal: controller.signal,
-        });
+        const res = await openaiFetch('glossary', withSampling({
+          model,
+          max_completion_tokens: maxCompletionTokens,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userText },
+          ],
+        }, 0.2), controller.signal);
         if (!res.ok){
           lastStatus = res.status;
           lastText = await safeReadText(res);
           if (isInvalidModelError(res.status, lastText)) continue;
           throw createGlossaryRequestError(lastText || `HTTP ${res.status}`, res.status);
         }
-        if (model !== state.lastWorkingModel){
+        if (!usingShared() && model !== state.lastWorkingModel){
           state.lastWorkingModel = model;
           persistConfig(STORAGE_KEYS.LAST_MODEL, model);
         }
@@ -7143,7 +8864,8 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
     }
 
     // ----- Chat sidebar -----
-    function persistChat(){ try { localStorage.setItem(STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(state.chatHistory)); } catch (e){ console.warn('persistChat', e); } }
+    // 連線中斷的不完整回覆只顯示、不存（PLAN T11）
+    function persistChat(){ try { localStorage.setItem(STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(state.chatHistory.filter(m => !m.interrupted))); } catch (e){ console.warn('persistChat', e); } }
 
     function escapeAttr(s) {
       return String(s || '').replace(/"/g, '&quot;');
@@ -7325,32 +9047,27 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
         const chain = (typeof modelChain === 'function') ? modelChain(state.model) : [state.model];
         let lastText = '';
         for (const model of chain){
-          const res = await fetch(CONFIG.API_BASE + '/chat/completions', {
-            method:'POST',
-            headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+state.apiKey },
-            body: JSON.stringify(withSampling({
-              model,
-              stream: true,
-              messages: [
-                { role:'system', content:'你是一位友善的 AI 助手，協助使用者解決翻譯、用語、語意確認等問題。回答用繁體中文，簡潔精準。' },
-                ...window_.map(m => ({ role:m.role, content:m.content })),
-              ],
-            }, 0.7)),
-            signal: ctrl.signal,
-          });
+          const res = await openaiFetch('chat', withSampling({
+            model,
+            stream: true,
+            messages: [
+              { role:'system', content:'你是一位友善的 AI 助手，協助使用者解決翻譯、用語、語意確認等問題。回答用繁體中文，簡潔精準。' },
+              ...window_.map(m => ({ role:m.role, content:m.content })),
+            ],
+          }, 0.7), ctrl.signal);
           if (!res.ok){
             try { lastText = await res.text(); } catch { lastText = ''; }
             const isInvalid = (typeof isInvalidModelError === 'function') ? isInvalidModelError(res.status, lastText) : (res.status === 404);
             if (isInvalid) continue;
             throw new Error(lastText || ('HTTP ' + res.status));
           }
-          if (model !== state.lastWorkingModel){
+          if (!usingShared() && model !== state.lastWorkingModel){
             state.lastWorkingModel = model;
             try { localStorage.setItem(STORAGE_KEYS.LAST_MODEL, model); } catch {}
           }
           const reader = res.body.getReader();
           const dec = new TextDecoder();
-          let buf = ''; let full = ''; let truncated = false; let doneFlag = false;
+          let buf = ''; let full = ''; let truncated = false; let doneFlag = false; let sawFinish = false;
           while (true){
             const { value, done } = await reader.read();
             if (done) break;
@@ -7365,12 +9082,21 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
               try {
                 const j = JSON.parse(p);
                 const choice = j?.choices?.[0];
+                if (choice?.finish_reason) sawFinish = true;
                 if (choice?.finish_reason === 'length') truncated = true;
                 const d = choice?.delta?.content;
                 if (d){ full += d; placeholder.content = full; renderChat(); }
               } catch {}
             }
             if (doneFlag) break;
+          }
+          // 連線中斷（沒收到 [DONE] 或沒有 finish_reason）：標示中斷、不存成完成的訊息（PLAN T11）
+          if (!doneFlag || !sawFinish) {
+            placeholder.content = (full.trim() ? full.trim() + '\n\n' : '') + '⚠ 連線中斷，回覆可能不完整。';
+            placeholder.streaming = false;
+            placeholder.interrupted = true;
+            renderChat();
+            return;
           }
           placeholder.content = full.trim() || '(無回應)';
           if (truncated) placeholder.content += '\n\n⚠ 可能被截斷，請檢查是否完整。';
@@ -7384,6 +9110,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
         if (e?.name === 'AbortError'){ state.chatHistory.pop(); renderChat(); return; }
         placeholder.content = '⚠ 錯誤：' + formatApiError(e);
         placeholder.streaming = false;
+        placeholder.interrupted = true; // 失敗或連線中斷的回覆只顯示、不存（R1 #8）
         renderChat();
       } finally {
         state.chatBusy = false;
