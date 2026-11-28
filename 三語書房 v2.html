@@ -2904,7 +2904,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
             wavenet: ['cmn-TW-Wavenet-A', 'cmn-TW-Standard-A'],
             chirp3: ['cmn-TW-Wavenet-A', 'cmn-TW-Standard-A'],
           },
-          // Gemini TTS 自動偵測語言，用風格指示把發音導向台灣讀法（指示本身不會被唸出來）
+          // Gemini TTS 自動偵測語言，用風格指示把發音導向台灣讀法（放 speech_metadata.style，不放進朗讀文字）
           gemini: { voice: 'Aoede', style: '請以台灣的繁體中文口音自然朗讀以下內容：' },
           charsPerSec: 5,
         },
@@ -4550,8 +4550,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     async function fetchGeminiPcm(text, cfg, signal) {
       const g = cfg.gemini || {};
       const voice = g.voice || 'Kore';
-      // 風格指示會被模型當作朗讀方式解讀，不會被唸出來（Google 文件的用法）
-      const prompt = g.style ? `${g.style}\n${text}` : text;
+      // 3.8 TTS 把 text 當逐字稿全部唸出；風格指示要放 speech_metadata.style（Google 文件）
+      const part = g.style ? { text, speech_metadata: { style: g.style } } : { text };
       let lastErr = null;
 
       // 沒有自己的 Gemini 金鑰：走共用後台，模型只用後台核價過的 ttsModels（SPEC §2.2）
@@ -4569,7 +4569,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
             'x-goog-api-key': state.ttsApiKey,
           },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
+            contents: [{ parts: [part] }],
             generationConfig: {
               responseModalities: ['AUDIO'],
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
