@@ -366,6 +366,8 @@
       display:none;
     }
     .preedit-menu.show{ display:block; }
+    /* v2.9.4：清理選單也改 fixed（同照片選單），手機矮面板不再切掉下半；位置由 setPreEditMenu 計算 */
+    #preEditMenu{ position:fixed; top:auto; left:auto; right:auto; width:228px; min-width:0; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow-y:auto; z-index:60; }
     .preedit-section{
       padding:5px 7px 4px;
       color:var(--faint);
@@ -759,7 +761,7 @@
       box-shadow:inset 0 0 0 1.5px var(--panel-accent);
       border-radius:3px;
     }
-    .output-text:empty::before{
+    .output-text:empty:not([data-note])::before{
       content:attr(data-placeholder);
       color:var(--faint);
       opacity:0.65;
@@ -767,6 +769,16 @@
       font-family:var(--font-display);
       font-variation-settings:'opsz' 96,'SOFT' 100;
       pointer-events:none;
+    }
+    /* 截斷／中斷註記（v2.9.4）：用偽元素顯示，不進 textContent，複製、潤稿、朗讀、字數都不會帶到 */
+    .output-text[data-note]::after{
+      content:attr(data-note);
+      display:block;
+      margin-top:0.4em;
+      color:var(--faint);
+      font-style:italic;
+      pointer-events:none;
+      user-select:none;
     }
 
     #out1{ color:var(--t1Color); }
@@ -3325,6 +3337,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
     // ContentEditable: update char count on input
     function handleOutputInput(which) {
+      // v2.9.4：使用者把譯文欄清空時，連同上一份譯文的截斷／中斷註記一起清掉（Codex 實作審 R2）
+      const outEl = getPanelOutput(which);
+      if (!outEl.textContent) delete outEl.dataset.note;
       updateOutputCount(which);
       if (state.diff[which] && !state.diffShowing[which]) clearDiff(which);
       hideSelectionTooltip();
@@ -3543,6 +3558,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       hideSelectionTooltip();
       el.out1.textContent = '';
       el.out2.textContent = '';
+      delete el.out1.dataset.note;
+      delete el.out2.dataset.note;
       setStatus(1, '');
       setStatus(2, '');
       updateOutputCount(1);
@@ -3786,8 +3803,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           new Promise((_, reject) => ctl.signal.addEventListener('abort', () => reject(new Error('安全驗證逾時，請再試一次。')), { once: true })),
         ]);
         const requestedAt = Date.now();
-        const res = await fetch(`${SHARED_API_BASE}/v1/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recaptchaToken }), signal: ctl.signal });
+        // v2.9.4：25 秒計時器中止的是這裡的 fetch；AbortError 會被呼叫端當成使用者取消而不提示，改丟一般錯誤
+        const timeoutError = () => new Error('連線逾時，請再試一次。');
+        let res;
+        try {
+          res = await fetch(`${SHARED_API_BASE}/v1/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recaptchaToken }), signal: ctl.signal });
+        } catch (e) {
+          if (ctl.signal.aborted && isAbortError(e)) throw timeoutError();
+          throw e;
+        }
         const data = await res.json().catch(() => null);
+        if (ctl.signal.aborted) throw timeoutError(); // 讀回應本文時逾時（json 的錯誤上面被吞掉）
         if (!res.ok) {
           const err = new Error(JSON.stringify(data || { error: { message: `HTTP ${res.status}` } }));
           err.sharedCode = data?.error?.code || '';
@@ -4925,7 +4951,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         try {
           tx = db.transaction(['items', 'blobs'], 'readwrite');
           tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error || new Error('寫入音檔庫失敗'));
+          // v2.9.4：寫入請求失敗時 error 先冒泡到這裡，此時 tx.error 可能還是 null，要改取請求本身的 error（才認得出空間不足）
+          tx.onerror = (ev) => reject(tx.error || ev?.target?.error || new Error('寫入音檔庫失敗'));
           tx.onabort = () => reject(tx.error || new Error('寫入音檔庫被中止'));
           tx.objectStore('items').put(item);
           const store = tx.objectStore('blobs');
@@ -5375,8 +5402,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       } catch (e) {
         if (isAbortError(e) || signal.aborted) return;
         console.warn('Save to library failed:', e);
-        const quota = e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''));
-        showError(quota ? '空間不足，未存入音檔庫' : `存檔失敗：${e.message || e}`);
+        // v2.9.4：只認瀏覽器的儲存空間錯誤；後台的 quota_unavailable（取通行證失敗，message 是 JSON）不是空間不足
+        const quota = e && (e.name === 'QuotaExceededError' || (e instanceof DOMException && /quota/i.test(e.message || '')));
+        showError(quota ? '空間不足，未存入音檔庫' : `存檔失敗：${isApiNetworkError(e) ? (e.message || e) : formatApiError(e)}`);
       } finally {
         state.recording = false;
         state.recWriting = false;
@@ -6511,6 +6539,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const open = !!show && !el.btnPreEdit.disabled;
       el.preEditMenu.classList.toggle('show', open);
       el.btnPreEdit.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) return;
+      // v2.9.4：右緣對齊按鈕、夾在視窗內；下方放不下就改放上方（同 setOcrMenu）
+      const r = el.btnPreEdit.getBoundingClientRect();
+      const w = el.preEditMenu.offsetWidth, h = el.preEditMenu.offsetHeight;
+      const left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8));
+      let top = r.bottom + 6;
+      if (top + h > innerHeight - 8) {
+        const above = r.top - 6 - h;
+        top = above >= 8 ? above : Math.max(8, innerHeight - 8 - h);
+      }
+      el.preEditMenu.style.left = `${left}px`;
+      el.preEditMenu.style.top = `${top}px`;
     }
 
     el.btnPreEdit.addEventListener('click', (e) => {
@@ -6578,6 +6618,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         src: srcText,
         out1: out1Text,
         out2: out2Text,
+        note1: el.out1.dataset.note || '',
+        note2: el.out2.dataset.note || '',
         detected: state.detected,
       };
 
@@ -6598,6 +6640,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         el.srcCount.textContent = String(snapshot.src.length);
         el.out1.textContent = snapshot.out1;
         el.out2.textContent = snapshot.out2;
+        if (snapshot.note1) el.out1.dataset.note = snapshot.note1; // v2.9.4：截斷／中斷註記也一起復原
+        if (snapshot.note2) el.out2.dataset.note = snapshot.note2;
         state.detected = snapshot.detected;
         if (snapshot.detected) setLangChips(snapshot.detected);
         autoResizeTextarea();
@@ -7594,6 +7638,7 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
     async function streamTranslate({ which, text, srcLang, tgtLang, controller, jobId }) {
       const outEl = which === 1 ? el.out1 : el.out2;
       outEl.textContent = '';
+      delete outEl.dataset.note;
 
       if (state.activeJobId !== jobId) return;
       if (controller?.signal?.aborted) return;
@@ -7709,7 +7754,8 @@ Task: copy out ALL readable text in the image exactly as written, in its origina
       const interrupted = !doneFlag || !sawFinish;
       if (truncated || interrupted) {
         if (state.activeJobId === jobId && !controller.signal.aborted) {
-          outEl.appendChild(document.createTextNode(truncated ? '\n（譯文未完成：超過長度上限）' : '\n（連線中斷，譯文可能不完整）'));
+          // v2.9.4：註記放 data-note（CSS ::after 顯示），不寫進譯文文字
+          outEl.dataset.note = truncated ? '（譯文未完成：超過長度上限）' : '（連線中斷，譯文可能不完整）';
           updateOutputCount(which);
           if (truncated) showError(`譯文 ${which} 未完成：超過長度上限，請把原文分段。`);
           else showError(`譯文 ${which} 連線中斷，譯文可能不完整。`);
