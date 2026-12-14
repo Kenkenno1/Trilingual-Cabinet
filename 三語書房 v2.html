@@ -1218,17 +1218,24 @@
       50%{ opacity:0.55; }
     }
 
+    /* v2.9.6：停止鈕改成單行小膠囊（Ken 回報太大會擋字），語音名稱太長就截短；完整標籤在 title 與 #ttsNowVoice（讀屏用） */
     .stop-fab{
       position:fixed;
-      bottom:24px;
-      right:24px;
+      bottom:16px;
+      right:16px;
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      max-width:min(200px, calc(100vw - 32px));
+      min-height:32px;
+      white-space:nowrap;
       background:var(--danger);
       color:#fff;
       border:none;
       border-radius:var(--radius);
-      padding:12px 22px;
+      padding:6px 14px;
       font-weight:600;
-      font-size:12.5px;
+      font-size:12px;
       font-family:var(--font-body);
       letter-spacing:0.04em;
       cursor:pointer;
@@ -1241,6 +1248,20 @@
     }
     .stop-fab.show{ transform:scale(1); }
     .stop-fab:hover{ filter:brightness(1.08); }
+    .stop-fab-main{ flex-shrink:0; }
+    .stop-fab-kind, .stop-fab-name{ font-weight:400; font-size:11px; opacity:.85; }
+    .stop-fab-kind{ flex-shrink:0; }
+    .stop-fab-name{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .stop-fab-kind::before, .stop-fab-name::before{ content:'· '; }
+    .stop-fab-kind:empty, .stop-fab-name:empty{ display:none; }
+    /* 朗讀時通知往上移，不和停止鈕重疊 */
+    body:has(#stopFab.show) #toastHost{ bottom:56px; }
+    @media (max-width:720px){
+      /* 手機只顯示「停止 · 種類」（本機／Gemini／音檔庫…），種類就看得出有沒有退回本機語音 */
+      .stop-fab{ right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); min-height:40px; padding:8px 14px; }
+      .stop-fab-name{ display:none; }
+      body:has(#stopFab.show) #toastHost{ bottom:calc(60px + env(safe-area-inset-bottom)); }
+    }
 
     /* ============================================================
        TOAST
@@ -1829,7 +1850,7 @@
     }
     [data-theme="light"] .chat-scrim{ background:rgba(40,30,20,0.18); }
     body.chat-open #toastHost{ right:calc(20px + var(--chatW)); }
-    body.chat-open .stop-fab{ right:calc(24px + var(--chatW)); }
+    body.chat-open .stop-fab{ right:calc(16px + var(--chatW)); }
 
     .selection-tooltip{
       --askAccent:var(--accent-src);
@@ -1934,7 +1955,7 @@
       .chat-resize-handle{ display:none; }
       body.chat-open .wrap{ width:100%; margin:0 auto; transform:none; }
       body.chat-open #toastHost{ right:50%; }
-      body.chat-open .stop-fab{ right:24px; }
+      body.chat-open .stop-fab{ right:12px; }
     }
   </style>
 </head>
@@ -2352,7 +2373,7 @@
   </div>
 
   <!-- TTS: floating stop button -->
-  <button class="stop-fab" id="stopFab" aria-label="Stop reading aloud">⏹ 停止朗讀<span id="ttsNowVoice" style="display:block;font-size:11px;opacity:.75;font-weight:400;margin-top:2px;"></span></button>
+  <button class="stop-fab" id="stopFab" aria-label="Stop reading aloud" aria-describedby="ttsNowVoice"><span class="stop-fab-main">⏹ 停止</span><span class="stop-fab-kind" id="ttsNowKind" aria-hidden="true"></span><span class="stop-fab-name" id="ttsNowName" aria-hidden="true"></span><span id="ttsNowVoice" hidden></span></button>
 
   <div class="selection-tooltip" id="selectionTooltip" aria-hidden="true">
     <span class="selection-label" id="selectionLabel">已選取</span>
@@ -2751,8 +2772,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       // 每段約「2.26 秒＋音長 × 0.2」才回來，且只在播放上一段時預取一段，所以下一段要在本段唸完前合成好。
       TTS_GEMINI_FIXED_SEC: 2.3,    // 每段固定等待（含網路）
       TTS_GEMINI_PER_SEC: 0.2,      // 每 1 秒音訊多等的秒數
-      TTS_GEMINI_BUFFER_SEC: 0.5,   // 下載、解碼的緩衝
-      TTS_GEMINI_HEAD_MARGIN: 1.3,  // 每段最短音長的安全係數
+      TTS_GEMINI_DOWNLOAD_SEC: 0.3, // 下載、解碼（一定要留，否則算空等）
+      TTS_GEMINI_BUFFER_SEC: 0.5,   // 希望留的緩衝；不足的秒數計入切段比較
+      TTS_GEMINI_REQUEST_SEC: 0.3,  // 每多一個請求（或一個單字間切點）在切段比較中算多少秒
       MP3_BITRATE: 64,              // kbps，單聲道語音用 64k 已相當清楚
       TTS_TRUNCATION_RATIO: 0.6,    // 實際音長低於預估的此比例即視為被截斷
       // 音檔庫（IndexedDB）：所有 file:// 頁面共用儲存空間（2026-10-24 實測），名稱需獨特
@@ -3267,6 +3289,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       btnSpeak2: $('btnSpeak2'),
       stopFab: $('stopFab'),
       ttsNowVoice: $('ttsNowVoice'),
+      ttsNowKind: $('ttsNowKind'),
+      ttsNowName: $('ttsNowName'),
       rev1: $('rev1'),
       rev2: $('rev2'),
       revOut1: $('revOut1'),
@@ -4381,64 +4405,141 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
 
     // v2.9.5 Gemini 朗讀用：依預估音長由短到長切段，第一段很快回來，之後每段都在上一段唸完前合成好。
-    // 優先切在句讀，沒有句讀才切在英文單字之間；每段不短於最短音長、不超過 TTS_CLOUD_MAX_CHARS。
+    // v2.9.6（Codex 實作審 r1–r5）：改成在所有切點裡挑整體最好的切法，取代逐段貪婪。依序比較：
+    //   1. 段落之間不空等（依實測：每段合成 ≈ 固定 2.3 秒＋音長 × 0.2，再加下載、解碼 0.3 秒）
+    //   2. 少用硬切（硬切只為了避免空等或超過 MAX 才用）
+    //   3. 下列秒數相加最少：第一段多合成的秒數（＝開口多等的時間）＋各段離 0.5 秒緩衝還差的秒數
+    //      ＋每個請求、每個單字間切點各算 0.3 秒（短句不會一句一個請求，也不會為了快一點點就切在單字中間）
+    // 不切在：標點與收尾引號／括號前（中間隔空白也算，「！？」「！ ？」不拆；半形 " ' 前面有空白或換行時是開頭引號，不算）、
+    // 數字或英文字母中間、數字間的分隔符（３２．５、10:30）、代理對中間；硬切也一樣。
     function splitRampForGemini(text, cfg, rate) {
       const MAX = CONFIG.TTS_CLOUD_MAX_CHARS;
       const cps = cfg && cfg.charsPerSec;
       const r = rate || 1;
       const F = CONFIG.TTS_GEMINI_FIXED_SEC, P = CONFIG.TTS_GEMINI_PER_SEC, B = CONFIG.TTS_GEMINI_BUFFER_SEC;
+      const D = CONFIG.TTS_GEMINI_DOWNLOAD_SEC, Q = CONFIG.TTS_GEMINI_REQUEST_SEC;
       if (!cps || 1 / r <= P) return splitFirstRangeShort(text, splitForTtsRanges(text, MAX));
-      // 每段至少這麼長，下一段才合成得完（倍速越快要越長）
-      const minChars = Math.ceil(CONFIG.TTS_GEMINI_HEAD_MARGIN * (F + B) / (1 / r - P) * cps);
       const n = text.length;
       const isWs = (i) => /\s/.test(text[i] || '');
-      // 句讀切點：標點之後可切；後面緊接收尾引號／括號不切；英文標點後面要接空白（避免切在 3.5 中間）；換行前可切
+      const skip = (i) => { while (i < n && isWs(i)) i++; return i; };
+      const trimEnd = (a, b) => { while (b > a && isWs(b - 1)) b--; return b; };
+      const PUNCT = /[。！？．，、；：…‥!?.,;:]/, CLOSE = /[」』）)\]】"'”’]/, DIGIT = /[0-9０-９]/, LATIN = /[A-Za-zＡ-Ｚａ-ｚ]/;
+      const unsafe = (e) => {
+        if (e >= n) return false;
+        const f = skip(e), a = text[e - 1] || '', b = text[e], c = text[f] || '';
+        return PUNCT.test(c) || (CLOSE.test(c) && !(f > e && /["']/.test(c))) || /[\uDC00-\uDFFF]/.test(b) ||
+          (DIGIT.test(a) && DIGIT.test(b)) || (LATIN.test(a) && LATIN.test(b)) ||
+          (/[．，：.,:]/.test(a) && DIGIT.test(text[e - 2] || '') && DIGIT.test(b));
+      };
       const strongCut = (e) => {
         if (e >= n) return true;
-        if (/[」』）)\]】"'”’]/.test(text[e])) return false;
+        if (unsafe(e)) return false;
         if (text[e] === '\n') return true;
         const c = text[e - 1];
         if (/[。！？．，、；：」』）]/.test(c)) return true;
-        return /[.!?,;:)\]"'”’]/.test(c) && isWs(e);
+        if (/[!?,;]/.test(c) && /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(text[e])) return true; // 半形！？，；後直接接中日文字
+        return /[.!?,;:)\]"'”’]/.test(c) && isWs(e); // 英文標點後面要接空白
       };
-      const weakCut = (e) => isWs(e) && !isWs(e - 1); // 英文單字之間，沒有合適的句讀時才用
-      // 在 s+最短 ～ s+MAX 之間找切點：有不超過 cap 的取最遠的，否則取超過 cap 的最近一個
-      const pick = (s, cap, isCut) => {
-        let below = -1;
-        for (let e = s + minChars; e <= Math.min(n, s + MAX); e++) {
-          if (!isCut(e)) continue;
-          if (e - s <= cap) below = e;
-          else return below >= 0 ? below : e;
+      const weakCut = (e) => isWs(e) && !isWs(e - 1) && !unsafe(e); // 英文單字之間
+      const s0 = skip(0);
+      if (s0 >= n) return [];
+      // 切點清單（kind 0 句讀、1 單字間、2 硬切）。
+      // 單字間：開頭 3×MAX 字內（段落由短變長的部分）都列；之後只列在超過 MAX/2 字都沒有句讀的長句裡，且與前一個切點至少隔 20 字（英文長文才算得快）。
+      //   之後的句子都不超過 MAX/2 時，整句當一個單位也一定排得出每段 ≥ MAX/2 字的切法，
+      //   而 MAX/2 字在最快 1.25 倍速的播放時間（三語都 ≥ 8 秒）比合成 MAX 字＋緩衝還長，不會空等。
+      // 硬切：連續 MAX 字沒有切點一定要切；超過 MAX/2 字沒有切點時另外每 20 字備一個，只在能避免空等時才會被選上。
+      const strong = [];
+      for (let e = s0 + 1; e <= n; e++) if (strongCut(e)) strong.push(e);
+      const natural = new Map();
+      for (let q = 0, e = s0 + 1, from = s0; e <= n; e++) {
+        while (q < strong.length && strong[q] < e) q++;
+        const prevStrong = q > 0 ? strong[q - 1] : s0, nextStrong = q < strong.length ? strong[q] : n;
+        let k = strong[q] === e ? 0 : ((e - s0 <= 3 * MAX || (nextStrong - prevStrong > MAX / 2 && e - from >= 20)) && weakCut(e)) ? 1 : -1;
+        if (k < 0 && e - from >= MAX) {
+          while (e > from + 1 && unsafe(e)) e--;
+          k = 2;
         }
-        return below;
-      };
-      const out = [];
-      let cap = minChars;
-      let s = 0;
-      while (s < n && isWs(s)) s++;
-      while (s < n) {
-        let e;
-        if (n - s <= cap) {
-          e = n;
-        } else {
-          // 只有首段可以稍微超過上限（前面沒有段落要銜接）；之後超過上限就改切在單字之間
-          const far = out.length ? cap : Math.ceil(minChars * 1.5);
-          e = pick(s, cap, strongCut);
-          if (e < 0 || e - s > far) {
-            const w = pick(s, cap, weakCut);
-            if (w >= 0 && (e < 0 || w < e)) e = w; // 只在比句讀切點早時才改用
-          }
-          if (e < 0) e = Math.min(n, s + MAX); // 完全沒有切點：硬切
-        }
-        let end = e;
-        while (end > s && isWs(end - 1)) end--;
-        out.push({ start: s, end, text: text.slice(s, end) });
-        // 下一段的上限：本段唸完前要合成好
-        cap = Math.min(MAX, Math.max(minChars, Math.floor(((end - s) / cps / r - B - F) / P * cps)));
-        s = e;
-        while (s < n && isWs(s)) s++;
+        if (k < 0) continue;
+        natural.set(e, k);
+        from = skip(e);
       }
-      return out;
+      const all = new Map(natural);
+      let prevStart = s0;
+      for (const e of natural.keys()) {
+        if (e - prevStart > MAX / 2) {
+          for (let h = prevStart + 20; h < e - 10; h += 20) {
+            let x = h;
+            while (x > prevStart + 1 && unsafe(x)) x--;
+            if (x > prevStart && !all.has(x)) all.set(x, 2);
+          }
+        }
+        prevStart = skip(e);
+      }
+      const ends = [...all.keys()].sort((x, y) => x - y);
+      const kinds = ends.map((e) => all.get(e));
+      const m = ends.length;
+      const play = (L) => L / cps / r;
+      const gen = (L) => F + P * L / cps;
+      const lenOf = (a, j) => trimEnd(a, ends[j]) - a;
+      const startAfter = (j) => skip(ends[j]);
+      const EPS = [1e-6, 0, 1e-6, 0];
+      const less = (x, y, dims) => { // 依序比較前 dims 個數值
+        for (let i = 0; i < dims; i++) {
+          const d = x[i] - y[i];
+          if (Math.abs(d) > EPS[i]) return d < 0;
+        }
+        return false;
+      };
+      // 本段播放時間夠長（下一段最長 MAX 字含緩衝也合成得完）時，之後怎麼切跟本段多長無關，可共用結果
+      const longEnough = (L) => play(L) >= gen(MAX) + B;
+      const memo = new Map(); // key = 本段起點的切點索引（-1＝開頭；本段夠長時共用 -2）＋1 後 ×(m+1)＋本段終點索引
+      const rest = (i, j) => { // 本段為 [起點, ends[j])，回傳之後最好的 [空等, 硬切, 秒數（第 3 項）, 段數, 下一個 j]
+        const a = startAfter(j);
+        if (a >= n) return [0, 0, 0, 0, -1];
+        const cur = lenOf(i < 0 ? s0 : startAfter(i), j);
+        const key = (longEnough(cur) ? -1 : i + 1) * (m + 1) + j;
+        if (memo.has(key)) return memo.get(key);
+        let best = null;
+        for (let k = j + 1; k < m && ends[k] - a <= MAX; k++) {
+          const L = lenOf(a, k);
+          if (L <= 0) continue;
+          const t = rest(j, k);
+          if (!t) continue;
+          const tail = startAfter(k) >= n;
+          const c = [t[0] + Math.max(0, gen(L) + D - play(cur)), t[1] + (kinds[k] === 2 && !tail ? 1 : 0),
+            t[2] + Math.max(0, gen(L) + B - play(cur)) + Q * (kinds[k] === 1 && !tail ? 2 : 1), t[3] + 1, k];
+          if (!best || less(c, best, 4)) best = c;
+        }
+        memo.set(key, best);
+        return best;
+      };
+      // 先從最後一個切點往前把表填好，之後每次 rest 只往下一層就查到表（長文不會遞迴太深）
+      for (let j = m - 1; j >= 0; j--) {
+        for (let i = j - 1; i >= 0 && ends[j] - startAfter(i) <= MAX; i--) rest(i, j);
+        if (ends[j] - s0 <= MAX) rest(-1, j);
+      }
+      let pick = null;
+      for (let j = 0; j < m && ends[j] - s0 <= MAX; j++) {
+        const L = lenOf(s0, j);
+        if (L <= 0) continue;
+        const t = rest(-1, j);
+        if (!t) continue;
+        const tail = startAfter(j) >= n;
+        const kind = tail ? 0 : kinds[j];
+        // [空等, 硬切, 秒數（第一段多合成的秒數＋之後的秒數＋單字間切點）, 段數]
+        const c = [t[0], t[1] + (kind === 2 ? 1 : 0), P * L / cps + t[2] + (kind === 1 ? Q : 0), t[3], j];
+        if (!pick || less(c, pick, 4)) pick = c;
+      }
+      const out = [];
+      let i = -1, j = pick ? pick[4] : -1;
+      while (j >= 0) {
+        const a = i < 0 ? s0 : startAfter(i);
+        const end = trimEnd(a, ends[j]);
+        out.push({ start: a, end, text: text.slice(a, end) });
+        const t = rest(i, j);
+        i = j; j = t[4];
+      }
+      return out.length ? out : [{ start: s0, end: trimEnd(s0, n), text: text.slice(s0, trimEnd(s0, n)) }];
     }
 
     function pickLocalVoice(localLang) {
@@ -4879,12 +4980,22 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     // 把「實際正在用哪一個語音」顯示在停止鈕上，避免雲端靜默退回本機而不自知
     function setNowVoice(label) {
       state.ttsLastVoice = label;
-      if (el.ttsNowVoice) el.ttsNowVoice.textContent = label || '';
+      paintNowVoice(label);
       if (label) console.info('[TTS] 實際使用語音:', label);
     }
 
     function clearNowVoice() {
-      if (el.ttsNowVoice) el.ttsNowVoice.textContent = '';
+      paintNowVoice('');
+    }
+
+    // v2.9.6：標籤都是「種類 · 名稱」；停止鈕分兩段顯示（手機只顯示種類），完整標籤留在 #ttsNowVoice 與 title
+    function paintNowVoice(label) {
+      const s = label || '';
+      const i = s.indexOf(' · ');
+      if (el.ttsNowVoice) el.ttsNowVoice.textContent = s;
+      if (el.ttsNowKind) el.ttsNowKind.textContent = i < 0 ? s : s.slice(0, i);
+      if (el.ttsNowName) el.ttsNowName.textContent = i < 0 ? '' : s.slice(i + 3);
+      if (el.stopFab) el.stopFab.title = s;
     }
 
     // 目前朗讀模式要用的金鑰：Gemini 與 Cloud 各存各的，本機模式不需要
