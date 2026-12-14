@@ -2733,7 +2733,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       TTS_BASE: 'https://texttospeech.googleapis.com/v1',           // Cloud TTS：Cloud API 金鑰（x-goog-api-key）或 OAuth2 權杖
       GEMINI_TTS_BASE: 'https://generativelanguage.googleapis.com/v1beta', // Gemini TTS：接受 API 金鑰
       // 2026-11-28 Ken 同意：舊清單（3.1 preview、2.5 preview）2026-12-18 停用，2.5-flash-tts 在 Gemini API 沒有這個代號 → 改用官方指定的 3.8 系列
-      GEMINI_TTS_MODELS: ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'],
+      // 2026-12-15 Ken 試聽後同意：Flash-Lite 排第一（本機直打快約 1.4 秒），Flash 留作備援
+      GEMINI_TTS_MODELS: ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'],
       GEMINI_TTS_SAMPLE_RATE: 24000, // 回傳為 24kHz/16-bit/mono 的原始 PCM，需自行包成 WAV
       TTS_TIMEOUT_MS: 60000,        // 雲端 TTS：單段音訊播放的看門狗上限
       TTS_CHUNK_MAX_CHARS: 160,     // 本機 TTS：每段 utterance 最多字元數（Chrome 長句會在 ~15–30 秒中斷）
@@ -2746,6 +2747,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       // 第一段太短（只有標題）會在第二段還沒合成好時出現空檔，所以低於 MIN 時併入下一句。
       TTS_CLOUD_FIRST_MAX_CHARS: 80,
       TTS_CLOUD_FIRST_MIN_CHARS: 30,
+      // v2.9.5 Gemini 朗讀依預估音長切段（PLAN-朗讀首段加速-20261214）。後台 30 天實測：
+      // 每段約「2.26 秒＋音長 × 0.2」才回來，且只在播放上一段時預取一段，所以下一段要在本段唸完前合成好。
+      TTS_GEMINI_FIXED_SEC: 2.3,    // 每段固定等待（含網路）
+      TTS_GEMINI_PER_SEC: 0.2,      // 每 1 秒音訊多等的秒數
+      TTS_GEMINI_BUFFER_SEC: 0.5,   // 下載、解碼的緩衝
+      TTS_GEMINI_HEAD_MARGIN: 1.3,  // 每段最短音長的安全係數
       MP3_BITRATE: 64,              // kbps，單聲道語音用 64k 已相當清楚
       TTS_TRUNCATION_RATIO: 0.6,    // 實際音長低於預估的此比例即視為被截斷
       // 音檔庫（IndexedDB）：所有 file:// 頁面共用儲存空間（2026-10-24 實測），名稱需獨特
@@ -4373,6 +4380,67 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       ];
     }
 
+    // v2.9.5 Gemini 朗讀用：依預估音長由短到長切段，第一段很快回來，之後每段都在上一段唸完前合成好。
+    // 優先切在句讀，沒有句讀才切在英文單字之間；每段不短於最短音長、不超過 TTS_CLOUD_MAX_CHARS。
+    function splitRampForGemini(text, cfg, rate) {
+      const MAX = CONFIG.TTS_CLOUD_MAX_CHARS;
+      const cps = cfg && cfg.charsPerSec;
+      const r = rate || 1;
+      const F = CONFIG.TTS_GEMINI_FIXED_SEC, P = CONFIG.TTS_GEMINI_PER_SEC, B = CONFIG.TTS_GEMINI_BUFFER_SEC;
+      if (!cps || 1 / r <= P) return splitFirstRangeShort(text, splitForTtsRanges(text, MAX));
+      // 每段至少這麼長，下一段才合成得完（倍速越快要越長）
+      const minChars = Math.ceil(CONFIG.TTS_GEMINI_HEAD_MARGIN * (F + B) / (1 / r - P) * cps);
+      const n = text.length;
+      const isWs = (i) => /\s/.test(text[i] || '');
+      // 句讀切點：標點之後可切；後面緊接收尾引號／括號不切；英文標點後面要接空白（避免切在 3.5 中間）；換行前可切
+      const strongCut = (e) => {
+        if (e >= n) return true;
+        if (/[」』）)\]】"'”’]/.test(text[e])) return false;
+        if (text[e] === '\n') return true;
+        const c = text[e - 1];
+        if (/[。！？．，、；：」』）]/.test(c)) return true;
+        return /[.!?,;:)\]"'”’]/.test(c) && isWs(e);
+      };
+      const weakCut = (e) => isWs(e) && !isWs(e - 1); // 英文單字之間，沒有合適的句讀時才用
+      // 在 s+最短 ～ s+MAX 之間找切點：有不超過 cap 的取最遠的，否則取超過 cap 的最近一個
+      const pick = (s, cap, isCut) => {
+        let below = -1;
+        for (let e = s + minChars; e <= Math.min(n, s + MAX); e++) {
+          if (!isCut(e)) continue;
+          if (e - s <= cap) below = e;
+          else return below >= 0 ? below : e;
+        }
+        return below;
+      };
+      const out = [];
+      let cap = minChars;
+      let s = 0;
+      while (s < n && isWs(s)) s++;
+      while (s < n) {
+        let e;
+        if (n - s <= cap) {
+          e = n;
+        } else {
+          // 只有首段可以稍微超過上限（前面沒有段落要銜接）；之後超過上限就改切在單字之間
+          const far = out.length ? cap : Math.ceil(minChars * 1.5);
+          e = pick(s, cap, strongCut);
+          if (e < 0 || e - s > far) {
+            const w = pick(s, cap, weakCut);
+            if (w >= 0 && (e < 0 || w < e)) e = w; // 只在比句讀切點早時才改用
+          }
+          if (e < 0) e = Math.min(n, s + MAX); // 完全沒有切點：硬切
+        }
+        let end = e;
+        while (end > s && isWs(end - 1)) end--;
+        out.push({ start: s, end, text: text.slice(s, end) });
+        // 下一段的上限：本段唸完前要合成好
+        cap = Math.min(MAX, Math.max(minChars, Math.floor(((end - s) / cps / r - B - F) / P * cps)));
+        s = e;
+        while (s < n && isWs(s)) s++;
+      }
+      return out;
+    }
+
     function pickLocalVoice(localLang) {
       const voices = speechSynthesis.getVoices();
       const base = localLang.split('-')[0];
@@ -4750,7 +4818,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     // 並在播放目前段落時預先取得下一段，減少段落間的空白。
 
     async function speakCloudChunked(text, cfg, myGen, armWatchdog, signal) {
-      const ranges = splitFirstRangeShort(text, splitForTtsRanges(text, CONFIG.TTS_CLOUD_MAX_CHARS));
+      const ranges = state.ttsMode === 'gemini'
+        ? splitRampForGemini(text, cfg, state.ttsRate) // v2.9.5：Gemini 依預估音長由短到長
+        : splitFirstRangeShort(text, splitForTtsRanges(text, CONFIG.TTS_CLOUD_MAX_CHARS));
       const chunks = ranges.map(r => r.text);
       if (!chunks.length) return;
 
